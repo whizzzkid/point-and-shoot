@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "currentVersionSummary": "Capture annotated UI evidence and export a local fix prompt from Chrome or Firefox.",
-  "sourceDigest": "5b2077c0c8fcf15844fa371461203777a66d4dfe7030e9c4bee7902b749f92a3",
+  "sourceDigest": "0d09f62c28d4848c3248a1c4d35779ad1437ad3866fd2601b591281cca21de55",
   "sourcePaths": [
     "build/build.ts",
     "build/icons.ts",
@@ -171,10 +171,15 @@
     "src/shared/theme.ts",
     "src/sidepanel/AgentRunStatus.tsx",
     "src/sidepanel/HandoverSheet.tsx",
+    "src/sidepanel/HistoryView.tsx",
     "src/sidepanel/NotesPanel.browser.test.ts",
     "src/sidepanel/NotesPanel.tsx",
+    "src/sidepanel/RunDetailView.tsx",
     "src/sidepanel/agent-run-controller.test.ts",
     "src/sidepanel/agent-run-controller.ts",
+    "src/sidepanel/history-model.test.ts",
+    "src/sidepanel/history-model.ts",
+    "src/sidepanel/history.css",
     "src/sidepanel/index.html",
     "src/sidepanel/index.tsx",
     "src/sidepanel/model.test.ts",
@@ -233,7 +238,7 @@
     },
     {
       "fileName": "02-notes-review.png",
-      "sha256": "10a117470bd85b2613afcf3bc71b048ec507a41e8ae77ffc5061692a07eda1fd"
+      "sha256": "f41ff08ac42c1a8dc7fc3116de72ebdf72a80e674fdc91e591ee48cb418ca457"
     },
     {
       "fileName": "03-note-hover-highlight.png",

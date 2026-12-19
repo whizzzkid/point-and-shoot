@@ -9,10 +9,11 @@ import { createSidePanelAgentController } from "./agent-run-controller.ts";
 import { NotesPanel } from "./NotesPanel.tsx";
 import { browserNotePreviewController } from "./note-preview.ts";
 import { createNotesRepository } from "./repository.ts";
+import historyStyles from "./history.css" with { type: "text" };
 import panelStyles from "./sidepanel.css" with { type: "text" };
 
 const styleSheet = new CSSStyleSheet();
-styleSheet.replaceSync(`${componentStyles}\n${panelStyles}`);
+styleSheet.replaceSync(`${componentStyles}\n${panelStyles}\n${historyStyles}`);
 document.adoptedStyleSheets = [...document.adoptedStyleSheets, styleSheet];
 
 const agentController = createSidePanelAgentController({
