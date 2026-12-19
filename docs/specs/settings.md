@@ -89,9 +89,11 @@ The extension cannot rebind shortcuts. `Manage browser shortcuts` opens:
 
 ## Clearing stored sessions
 
-`Clear all sessions` requires confirmation. Confirming clears the IndexedDB `sessions` store in one
-transaction and removes `activeSessionId`, `displaySessionId`, and `sessionRevision` from
-`storage.local`. The settings record is retained.
+`Clear all sessions` requires confirmation. Confirming clears the IndexedDB `sessions`, `agentRuns`,
+and `agentRunEvents` stores in one transaction and removes `activeSessionId`, `displaySessionId`,
+and `sessionRevision` from `storage.local`. The settings record and configured A2A agent profiles
+are retained. See [A2A agents configuration](a2a-agents.md) for managing remote and local agent
+profiles.
 
 A load, save, shortcut-navigation, or clear failure remains on the options page as an alert. A
 failed clear does not report success, and a failed settings write restores the prior displayed
