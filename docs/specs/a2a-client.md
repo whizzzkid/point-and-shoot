@@ -308,6 +308,23 @@ and `agentRunEvents` in one readwrite transaction. `clearSessions` clears `sessi
 and `agentRunEvents` in one transaction while preserving configured `agents` profiles. Soft-deleting
 an agent preserves its historical runs via `targetSnapshot`.
 
+## Extension service layer
+
+- `src/shared/a2a/agent-repository.ts` manages active and soft-deleted `AgentProfile` records,
+  enforcing one active profile per normalized `cardUrl` and at most one default profile.
+- `src/shared/a2a/discovery.ts` normalizes base URLs to `/.well-known/agent-card.json`, disables
+  redirects, honors `ETag`/`Last-Modified`/`Cache-Control`/`304`, and computes a SHA-256
+  `securityRevision` bound to the interface origin, schemes, and selected requirement fingerprint.
+- `src/shared/a2a/run-repository.ts`, `run-reducer.ts`, and `reconciliation.ts` own the append-only
+  event ledger, cursor pagination on `(updatedAt, id)` descending, two-axis status reduction, and
+  visibility-scoped `SubscribeToTask`/`GetTask` recovery without replaying uncertain sends.
+- `src/shared/a2a/auth/` stores Bearer and header API-key credentials exclusively in
+  `storage.session`, evaluates agent-level `securityRequirements` without downgrading to no-auth,
+  and wraps `fetch` to refresh at most once on HTTP `401` and never retry HTTP `403`.
+- `src/shared/a2a/transport.ts` and `delivery.ts` wrap `client/mod.ts` behind exact-origin checks,
+  input-mode negotiation, tenant propagation, pre-network run persistence, and late-write guards for
+  both `"plan"` and `"handover"` delivery modes.
+
 ## Rollback
 
 Remote A2A delivery can be disabled without changing local capture, copy, Markdown download, or ZIP
