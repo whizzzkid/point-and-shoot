@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "currentVersionSummary": "Capture annotated UI evidence and export a local fix prompt from Chrome or Firefox.",
-  "sourceDigest": "60b759d2b4c90b8027f3ddd77e501fe38fccf3940d7a830b5aac3c621524e84a",
+  "sourceDigest": "5c7d0b1d6804fb892de8214c1cf364e74ca24da9df12e9b8c08335e2ea18db23",
   "sourcePaths": [
     "build/build.ts",
     "build/icons.ts",
@@ -75,6 +75,8 @@
     "src/popup/popup.css",
     "src/popup/repository.test.ts",
     "src/popup/repository.ts",
+    "src/shared/a2a/agent-repository.test.ts",
+    "src/shared/a2a/agent-repository.ts",
     "src/shared/a2a/client/boundary.test.ts",
     "src/shared/a2a/client/card.test.ts",
     "src/shared/a2a/client/card.ts",
@@ -98,6 +100,8 @@
     "src/shared/a2a/client/sse.ts",
     "src/shared/a2a/client/validation.generated.ts",
     "src/shared/a2a/client/validation.test.ts",
+    "src/shared/a2a/discovery.test.ts",
+    "src/shared/a2a/discovery.ts",
     "src/shared/a2a/remote-access.test.ts",
     "src/shared/a2a/remote-access.ts",
     "src/shared/a2a/types.ts",
