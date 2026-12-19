@@ -25,7 +25,7 @@ import {
 } from "../shared/a2a/auth/strategy-registry.ts";
 import type { AgentCard } from "../shared/a2a/client/mod.ts";
 import { sendAgentPrompt } from "../shared/a2a/delivery.ts";
-import { reconcileRun } from "../shared/a2a/reconciliation.ts";
+import { reconcileRun, refreshVisibleRuns } from "../shared/a2a/reconciliation.ts";
 import { normalizeRemoteOrigin } from "../shared/a2a/remote-access.ts";
 import { type MaterializedRunOutput, materializeRunOutput } from "../shared/a2a/run-reducer.ts";
 import { listRunEvents } from "../shared/a2a/run-repository.ts";
@@ -70,11 +70,12 @@ export interface LoadedAgentTargets {
   readonly pendingAgentId?: string;
 }
 
-/** Public contract used by `PlanView`, `HandoverSheet`, and `RunDetailView`. */
+/** Public contract used by `PlanView`, `HandoverSheet`, `HistoryView`, and `RunDetailView`. */
 export interface SidePanelAgentController {
   loadTargets(): Promise<LoadedAgentTargets>;
   send(options: SendFromSidePanelOptions): Promise<AgentRun>;
   reconcile(run: AgentRun, onUpdate: (update: SidePanelRunUpdate) => void): Promise<AgentRun>;
+  refreshVisible(runs: readonly AgentRun[]): Promise<readonly AgentRun[]>;
   abort(): void;
   openAgentSettings(): Promise<void>;
 }
@@ -357,6 +358,28 @@ export function createSidePanelAgentController(
         }
       }
       return latest;
+    },
+
+    async refreshVisible(runs: readonly AgentRun[]): Promise<readonly AgentRun[]> {
+      const abortController = replaceActiveAbort();
+      const transport = createExtensionAgentTransport({
+        fetchImpl: baseFetch,
+        permissions: deps.permissions,
+      });
+      try {
+        return await refreshVisibleRuns(
+          runs,
+          getAgent,
+          transport,
+          abortController.signal,
+          (profile) => resolveAgentAuthHeaders(profile, vault),
+          now,
+        );
+      } finally {
+        if (activeAbort === abortController) {
+          activeAbort = null;
+        }
+      }
     },
 
     abort(): void {

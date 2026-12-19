@@ -33,7 +33,9 @@ import {
 import type { ExportDeliveryDependencies } from "./plan/delivery.ts";
 import type { SidePanelAgentController, SidePanelAgentTarget } from "./agent-run-controller.ts";
 import { HandoverSheet } from "./HandoverSheet.tsx";
+import { HistoryView } from "./HistoryView.tsx";
 import { PlanView } from "./plan/PlanView.tsx";
+import { RunDetailView } from "./RunDetailView.tsx";
 import type { NotesRepository } from "./repository.ts";
 import type { NotePreviewController } from "./note-preview.ts";
 
@@ -224,7 +226,8 @@ export function NotesPanel(
   const [deleting, setDeleting] = useState<Note>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const [view, setView] = useState<"notes" | "plan">("notes");
+  const [view, setView] = useState<"notes" | "plan" | "history">("notes");
+  const [selectedRunId, setSelectedRunId] = useState<string>();
   const [domainSessions, setDomainSessions] = useState<readonly Session[]>();
   const [currentDomain, setCurrentDomain] = useState<string | null>();
   const [confirmDelete, setConfirmDelete] = useState<Session>();
@@ -444,6 +447,32 @@ export function NotesPanel(
                 </div>
               )}
           </div>
+          {agentController === undefined
+            ? null
+            : (
+              <nav aria-label="Side panel views" className="ps-sidebar-views">
+                <Button
+                  onClick={() => {
+                    setSelectedRunId(undefined);
+                    setView("notes");
+                  }}
+                  size="sm"
+                  variant={view === "notes" ? "secondary" : "ghost"}
+                >
+                  Notes
+                </Button>
+                <Button
+                  onClick={() => {
+                    setSelectedRunId(undefined);
+                    setView("history");
+                  }}
+                  size="sm"
+                  variant={view === "history" ? "secondary" : "ghost"}
+                >
+                  History
+                </Button>
+              </nav>
+            )}
           <details className="ps-domain-sessions">
             <summary className="ps-eyebrow">
               {currentDomain === null || currentDomain === undefined ? "Sessions on this page" : (
@@ -537,7 +566,30 @@ export function NotesPanel(
 
         <section className="ps-notes-workspace">
           {error === undefined ? null : <p className="ps-panel-error" role="alert">{error}</p>}
-          {noteCount === 0
+          {view === "history" && agentController !== undefined
+            ? (
+              selectedRunId !== undefined
+                ? (
+                  <RunDetailView
+                    agentController={agentController}
+                    onBack={() => setSelectedRunId(undefined)}
+                    runId={selectedRunId}
+                  />
+                )
+                : (
+                  <HistoryView
+                    agentController={agentController}
+                    onOpenRun={(runId) => setSelectedRunId(runId)}
+                    onSessionDeleted={(deletedId) => {
+                      if (session?.id === deletedId) {
+                        setSession(null);
+                      }
+                      reloadDomainSessions();
+                    }}
+                  />
+                )
+            )
+            : noteCount === 0
             ? (
               <div className="ps-empty-notes">
                 <h2>No notes yet</h2>
