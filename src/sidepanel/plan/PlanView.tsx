@@ -5,7 +5,21 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import type { Session } from "../../shared/schema.ts";
 import { toMarkdown } from "../../shared/serialize/index.ts";
 import { createExportArchive } from "../../shared/serialize/zip.ts";
-import { Badge, Button, CaptureMinimap, Checkbox, Icon, Input } from "../../ui/components/index.ts";
+import {
+  Badge,
+  Button,
+  CaptureMinimap,
+  Checkbox,
+  Icon,
+  Input,
+  Select,
+} from "../../ui/components/index.ts";
+import type {
+  SidePanelAgentController,
+  SidePanelAgentTarget,
+  SidePanelRunUpdate,
+} from "../agent-run-controller.ts";
+import { AgentRunStatus } from "../AgentRunStatus.tsx";
 import { promptFilename } from "./delivery.ts";
 
 /** Per-export header and footer prompt parts captured from the editable boxes. */
@@ -30,8 +44,11 @@ export interface PlanViewActions {
 /** Props accepted by {@link PlanView}. */
 export interface PlanViewProps {
   readonly actions: PlanViewActions;
+  readonly agentController?: SidePanelAgentController;
+  readonly agentTargets?: readonly SidePanelAgentTarget[];
   readonly defaultFooterPrompt: string;
   readonly defaultHeaderPrompt: string;
+  readonly initialAgentId?: string;
   readonly onBack: () => void;
   readonly session: Session;
 }
@@ -59,7 +76,16 @@ function selectionFor(session: Session, selected: ReadonlySet<string>): Readonly
  * @returns The complete plan workspace.
  */
 export function PlanView(
-  { actions, defaultFooterPrompt, defaultHeaderPrompt, onBack, session }: PlanViewProps,
+  {
+    actions,
+    agentController,
+    agentTargets: initialTargets,
+    defaultFooterPrompt,
+    defaultHeaderPrompt,
+    initialAgentId,
+    onBack,
+    session,
+  }: PlanViewProps,
 ): JSX.Element {
   const viewRef = useRef<HTMLElement>(null);
   const [selected, setSelected] = useState<ReadonlySet<string>>(
@@ -68,6 +94,11 @@ export function PlanView(
   const [headerPrompt, setHeaderPrompt] = useState(defaultHeaderPrompt);
   const [footerPrompt, setFooterPrompt] = useState(defaultFooterPrompt);
   const [actionState, setActionState] = useState<ActionState>({ status: "idle" });
+  const [targets, setTargets] = useState<readonly SidePanelAgentTarget[]>(initialTargets ?? []);
+  const [selectedAgentId, setSelectedAgentId] = useState("");
+  const [runUpdate, setRunUpdate] = useState<SidePanelRunUpdate>();
+  const [sendingToAgent, setSendingToAgent] = useState(false);
+  const [agentError, setAgentError] = useState<string>();
 
   // Defaults arrive async via the settings load; re-seed the per-export boxes when they land so a
   // plan view opened before settings resolve still reflects the configured prompts.
@@ -75,6 +106,48 @@ export function PlanView(
     setHeaderPrompt(defaultHeaderPrompt);
     setFooterPrompt(defaultFooterPrompt);
   }, [defaultFooterPrompt, defaultHeaderPrompt]);
+
+  useEffect(() => {
+    if (initialTargets !== undefined) {
+      setTargets(initialTargets);
+      setSelectedAgentId((current) => {
+        if (current && initialTargets.some((t) => t.profile.id === current)) return current;
+        if (
+          initialAgentId !== undefined &&
+          initialTargets.some((t) => t.profile.id === initialAgentId)
+        ) {
+          return initialAgentId;
+        }
+        return initialTargets.find((t) => t.profile.isDefault)?.profile.id ??
+          initialTargets[0]?.profile.id ?? "";
+      });
+      return;
+    }
+    if (agentController === undefined) return;
+    let active = true;
+    void agentController.loadTargets()
+      .then((loaded) => {
+        if (!active) return;
+        setTargets(loaded.items);
+        const preferred = loaded.pendingAgentId ?? initialAgentId;
+        const chosen = preferred !== undefined &&
+            loaded.items.some((t) => t.profile.id === preferred)
+          ? preferred
+          : loaded.items.find((t) => t.profile.isDefault)?.profile.id ??
+            loaded.items[0]?.profile.id ?? "";
+        setSelectedAgentId(chosen);
+      })
+      .catch((cause: unknown) => {
+        if (active) {
+          setAgentError(
+            cause instanceof Error ? cause.message : "Could not load configured agents.",
+          );
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [agentController, initialAgentId, initialTargets]);
   const includedNoteIds = useMemo(() => selectionFor(session, selected), [session, selected]);
   const markdownProjection = useMemo(() => {
     try {
@@ -274,6 +347,99 @@ export function PlanView(
                 : "Download bundle"}
             </Button>
           </div>
+          {agentController === undefined
+            ? null
+            : (
+              <div className="ps-plan-agent-bar" aria-label="Send plan to A2A agent">
+                {targets.length === 0
+                  ? (
+                    <div className="ps-plan-agent-bar__controls">
+                      <p className="ps-plan-agent-bar__note">
+                        No agents are configured yet. Add an A2A agent in Settings to ship plans
+                        directly.
+                      </p>
+                      <Button
+                        onClick={() => void agentController.openAgentSettings()}
+                        size="sm"
+                        variant="secondary"
+                      >
+                        Open agent settings
+                      </Button>
+                    </div>
+                  )
+                  : (
+                    <>
+                      <div className="ps-plan-agent-bar__controls">
+                        <Select
+                          accessibleName="Target agent"
+                          onChange={setSelectedAgentId}
+                          options={targets.map((item) => ({
+                            value: item.profile.id,
+                            label: item.authStatus === "connected"
+                              ? item.profile.displayName
+                              : `${item.profile.displayName} (${
+                                item.authStatus === "required"
+                                  ? "sign-in required"
+                                  : "unsupported auth"
+                              })`,
+                          }))}
+                          value={selectedAgentId}
+                        />
+                        <Button
+                          disabled={promptIsBlocked ||
+                            sendingToAgent ||
+                            !targets.some((item) => item.profile.id === selectedAgentId)}
+                          onClick={() => {
+                            if (markdownProjection.status !== "ready") return;
+                            const target = targets.find((item) =>
+                              item.profile.id === selectedAgentId
+                            );
+                            if (target === undefined) return;
+                            setSendingToAgent(true);
+                            setAgentError(undefined);
+                            void agentController.send({
+                              sessionId: session.id,
+                              agentId: target.profile.id,
+                              deliveryMode: "plan",
+                              selectedNoteIds: [...includedNoteIds],
+                              requestText: markdownProjection.markdown,
+                              onUpdate: (update) => setRunUpdate(update),
+                            }).catch((cause: unknown) => {
+                              setAgentError(
+                                cause instanceof Error ? cause.message : "Could not send plan.",
+                              );
+                            }).finally(() => {
+                              setSendingToAgent(false);
+                            });
+                          }}
+                          size="sm"
+                          variant="secondary"
+                        >
+                          {sendingToAgent ? "Sending…" : "Send to agent"}
+                        </Button>
+                      </div>
+                      {(() => {
+                        const activeTarget = targets.find((item) =>
+                          item.profile.id === selectedAgentId
+                        );
+                        return activeTarget === undefined
+                          ? null
+                          : (
+                            <p className="ps-plan-agent-bar__note">
+                              Sends this image-free Markdown prompt to{" "}
+                              <span className="ps-technical-value ps-inline-mono">
+                                {activeTarget.origin}
+                              </span>. Prompt and response stay stored locally under this session.
+                            </p>
+                          );
+                      })()}
+                    </>
+                  )}
+                {agentError === undefined
+                  ? null
+                  : <p className="ps-panel-error" role="alert">{agentError}</p>}
+              </div>
+            )}
           <Input
             accessibleName="Header prompt"
             multiline
@@ -306,6 +472,28 @@ export function PlanView(
           {archiveProjection.status === "error"
             ? <p className="ps-panel-error" role="alert">{archiveProjection.message}</p>
             : null}
+          {runUpdate === undefined || agentController === undefined ? null : (
+            <AgentRunStatus
+              busy={sendingToAgent}
+              onAbort={() => agentController.abort()}
+              onReconnect={() => {
+                setSendingToAgent(true);
+                setAgentError(undefined);
+                void agentController.reconcile(runUpdate.run, (update) => setRunUpdate(update))
+                  .catch((cause: unknown) => {
+                    setAgentError(
+                      cause instanceof Error ? cause.message : "Could not reconnect to the task.",
+                    );
+                  })
+                  .finally(() => {
+                    setSendingToAgent(false);
+                  });
+              }}
+              output={runUpdate.output}
+              run={runUpdate.run}
+              streaming={runUpdate.streaming}
+            />
+          )}
         </section>
       </div>
 

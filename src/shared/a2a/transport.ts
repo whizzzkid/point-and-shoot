@@ -112,7 +112,7 @@ export function createExtensionAgentTransport(options: ExtensionTransportOptions
     const target = await assertOriginPermitted(profile, options.permissions);
     const allowedOrigin = normalizeRemoteOrigin(profile.selectedInterfaceUrl).origin;
     const guardedFetch: typeof fetch = async (input, init) => {
-      const req = input instanceof Request ? input : new Request(input, init);
+      const req = input instanceof Request && init === undefined ? input : new Request(input, init);
       const reqOrigin = normalizeRemoteOrigin(req.url).origin;
       if (reqOrigin !== allowedOrigin) {
         throw new A2AClientError("Transport refused request outside configured agent origin", {

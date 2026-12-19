@@ -5,6 +5,7 @@ import { render } from "preact";
 import { loadSettings } from "../shared/settings.ts";
 import { browser, displayVersion } from "../shared/browser.ts";
 import componentStyles from "../ui/components/components.css" with { type: "text" };
+import { createSidePanelAgentController } from "./agent-run-controller.ts";
 import { NotesPanel } from "./NotesPanel.tsx";
 import { browserNotePreviewController } from "./note-preview.ts";
 import { createNotesRepository } from "./repository.ts";
@@ -14,10 +15,17 @@ const styleSheet = new CSSStyleSheet();
 styleSheet.replaceSync(`${componentStyles}\n${panelStyles}`);
 document.adoptedStyleSheets = [...document.adoptedStyleSheets, styleSheet];
 
+const agentController = createSidePanelAgentController({
+  permissions: browser.permissions,
+  sessionStorage: browser.storage.session,
+  openOptionsPage: () => browser.runtime.openOptionsPage(),
+});
+
 const root = document.getElementById("app");
 if (root === null) throw new Error("sidepanel/index.html is missing #app");
 render(
   <NotesPanel
+    agentController={agentController}
     exportDelivery={{
       clipboard: navigator.clipboard,
       createObjectURL: (blob) => URL.createObjectURL(blob),

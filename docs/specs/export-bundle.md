@@ -103,3 +103,7 @@ The plan view states that the bundle can contain screenshots, page URLs, DOM tex
 computed styles; that it should be treated like any file pasted into a chat; and that a hosted agent
 may receive data captured from authenticated pages. Point & Shoot does not upload the bundle in v1.
 See [ADR-0013](../adr/0013-export-bundles-contain-page-data.md).
+
+When a user explicitly sends a compiled plan or single-note realtime handover to a configured A2A
+agent, Point & Shoot sends the exact same image-free Markdown projection produced by `toMarkdown`
+with `includeImageReferences: false`. Screenshots stay local and are never attached to A2A messages.
