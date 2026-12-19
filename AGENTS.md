@@ -142,7 +142,7 @@ Chrome and Firefox are both first-class. Safari is compatible-by-construction wi
   eligibility and runtime-grant path: exact user-approved HTTPS origins or enumerated loopback HTTP
   patterns, with an exact-origin client allowlist and no content-script fetches. See
   [ADR-0002](docs/adr/0002-activetab-only-permission-model.md) and
-  [ADR-0019](docs/adr/0019-optional-host-permissions-for-a2a.md).
+  [ADR-0024](docs/adr/0024-optional-host-permissions-for-a2a.md).
 - Browser-API divergence is covered by unit tests against fakes at the shim seam, not by a second
   end-to-end stack.
 
