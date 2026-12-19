@@ -31,12 +31,15 @@ import {
   downloadSessionPrompt,
 } from "./plan/delivery.ts";
 import type { ExportDeliveryDependencies } from "./plan/delivery.ts";
+import type { SidePanelAgentController, SidePanelAgentTarget } from "./agent-run-controller.ts";
+import { HandoverSheet } from "./HandoverSheet.tsx";
 import { PlanView } from "./plan/PlanView.tsx";
 import type { NotesRepository } from "./repository.ts";
 import type { NotePreviewController } from "./note-preview.ts";
 
 /** Props accepted by {@link NotesPanel}. */
 export interface NotesPanelProps {
+  readonly agentController?: SidePanelAgentController;
   readonly exportDelivery: ExportDeliveryDependencies;
   readonly iconSpriteUrl: string;
   readonly loadSettings: () => Promise<ExtensionSettings>;
@@ -63,6 +66,7 @@ interface NoteCardProps {
   readonly note: Note;
   readonly onDelete: (note: Note) => void;
   readonly onEdit: (note: Note) => void;
+  readonly onHandover?: (note: Note) => void;
   readonly onMove: (note: Note, direction: "up" | "down") => void;
   readonly onPreviewClear: () => void;
   readonly onPreviewShow: (note: Note) => void;
@@ -77,6 +81,7 @@ function NoteCard(
     note,
     onDelete,
     onEdit,
+    onHandover,
     onMove,
     onPreviewClear,
     onPreviewShow,
@@ -124,15 +129,27 @@ function NoteCard(
         {xpath === undefined
           ? null
           : <span className="ps-technical-value" data-xpath title={xpath}>{xpath}</span>}
-        <label className="ps-query-setting">
-          <Switch
-            checked={effectiveStripQuery(note)}
-            onChange={(checked) => {
-              if (!busy) onStripQuery(note, checked);
-            }}
-          />
-          <span>Strip query when exporting</span>
-        </label>
+        <div className="ps-note-card__footer">
+          <label className="ps-query-setting">
+            <Switch
+              checked={effectiveStripQuery(note)}
+              onChange={(checked) => {
+                if (!busy) onStripQuery(note, checked);
+              }}
+            />
+            <span>Strip query when exporting</span>
+          </label>
+          {onHandover === undefined ? null : (
+            <Button
+              disabled={busy}
+              onClick={() => onHandover(note)}
+              size="sm"
+              variant="secondary"
+            >
+              Hand off now
+            </Button>
+          )}
+        </div>
       </div>
       <div className="ps-note-card__visual">
         <div className="ps-note-card__actions">
@@ -189,6 +206,7 @@ function NoteCard(
  */
 export function NotesPanel(
   {
+    agentController,
     exportDelivery,
     iconSpriteUrl,
     loadSettings,
@@ -211,6 +229,29 @@ export function NotesPanel(
   const [currentDomain, setCurrentDomain] = useState<string | null>();
   const [confirmDelete, setConfirmDelete] = useState<Session>();
   const [settings, setSettings] = useState<ExtensionSettings>();
+  const [agentTargets, setAgentTargets] = useState<readonly SidePanelAgentTarget[]>([]);
+  const [pendingAgentId, setPendingAgentId] = useState<string>();
+  const [handoverNote, setHandoverNote] = useState<Note>();
+
+  useEffect(() => {
+    if (agentController === undefined) return;
+    let active = true;
+    void agentController.loadTargets()
+      .then((loaded) => {
+        if (!active) return;
+        setAgentTargets(loaded.items);
+        if (loaded.pendingAgentId !== undefined) {
+          setPendingAgentId(loaded.pendingAgentId);
+          setView("plan");
+        }
+      })
+      .catch(() => {
+        if (active) setAgentTargets([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [agentController]);
 
   const reloadDomainSessions = (): void => {
     void repository.currentDomain()
@@ -321,6 +362,8 @@ export function NotesPanel(
     return (
       <IconSpriteProvider url={iconSpriteUrl}>
         <PlanView
+          {...(agentController !== undefined ? { agentController, agentTargets } : {})}
+          {...(pendingAgentId !== undefined ? { initialAgentId: pendingAgentId } : {})}
           defaultFooterPrompt={settings?.defaultFooterPrompt ?? ""}
           defaultHeaderPrompt={settings?.defaultHeaderPrompt ?? ""}
           actions={{
@@ -548,6 +591,7 @@ export function NotesPanel(
                       note={note}
                       onDelete={setDeleting}
                       onEdit={beginEdit}
+                      {...(agentController !== undefined ? { onHandover: setHandoverNote } : {})}
                       onMove={(selected, direction) => {
                         if (session !== null) {
                           apply(moveNote(session, selected.id, direction));
@@ -661,6 +705,20 @@ export function NotesPanel(
             } will be removed. This cannot be undone.`
             : ""}
         </Dialog>
+        {handoverNote === undefined || session === null || agentController === undefined
+          ? null
+          : (
+            <HandoverSheet
+              controller={agentController}
+              {...(pendingAgentId !== undefined ? { defaultAgentId: pendingAgentId } : {})}
+              defaultFooterPrompt={settings?.defaultFooterPrompt ?? ""}
+              defaultHeaderPrompt={settings?.defaultHeaderPrompt ?? ""}
+              note={handoverNote}
+              onClose={() => setHandoverNote(undefined)}
+              session={session}
+              targets={agentTargets}
+            />
+          )}
         <VersionLabel version={version} />
       </main>
     </IconSpriteProvider>

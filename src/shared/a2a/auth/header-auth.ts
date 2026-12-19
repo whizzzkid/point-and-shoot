@@ -151,7 +151,9 @@ export interface AuthenticatedFetchOptions {
  */
 export function createAuthenticatedFetch(options: AuthenticatedFetchOptions): typeof fetch {
   return async (input, init) => {
-    const baseRequest = input instanceof Request ? input : new Request(input, init);
+    const baseRequest = input instanceof Request && init === undefined
+      ? input
+      : new Request(input, init);
     const bodyBuffer = baseRequest.method !== "GET" && baseRequest.method !== "HEAD"
       ? await baseRequest.clone().arrayBuffer()
       : undefined;
