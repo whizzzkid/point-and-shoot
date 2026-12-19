@@ -73,7 +73,7 @@ async function seedExtension(serviceWorker: Worker): Promise<void> {
       // Track the DB version in `src/shared/store.ts:DB_VERSION`; store-screenshot generation
       // runs after the extension boots and upgrades its store, so opening at a stale version
       // throws `VersionError`.
-      const request = indexedDB.open("point-and-shoot", 2);
+      const request = indexedDB.open("point-and-shoot", 3);
       request.onupgradeneeded = () => {
         if (!request.result.objectStoreNames.contains("sessions")) {
           request.result.createObjectStore("sessions", { keyPath: "id" });
