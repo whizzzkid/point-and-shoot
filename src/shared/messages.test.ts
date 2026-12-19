@@ -10,10 +10,13 @@ import {
   isCaptureRegionResponse,
   isFrameworkProbeRequest,
   isFrameworkProbeResponse,
+  isListAgentTargetsResponse,
   isNotePreviewRequest,
+  isOpenPlanForAgentRequest,
   isOverlayStateResponse,
   isToggleActiveTabResponse,
   NOTE_PREVIEW_MESSAGE,
+  OPEN_PLAN_FOR_AGENT_MESSAGE,
 } from "./messages.ts";
 
 const VALID_REQUEST = {
@@ -290,4 +293,58 @@ Deno.test("framework probe guards preserve aligned optional source metadata", ()
     false,
   );
   assertEquals(isFrameworkProbeResponse({ hints: [null] }, 2), false);
+});
+
+Deno.test("A2A target-routing message guards reject extra keys and malformed targets", () => {
+  assertEquals(
+    isOpenPlanForAgentRequest({ type: OPEN_PLAN_FOR_AGENT_MESSAGE, agentId: "agent-1" }),
+    true,
+  );
+  assertEquals(
+    isOpenPlanForAgentRequest({ type: OPEN_PLAN_FOR_AGENT_MESSAGE, agentId: "" }),
+    false,
+  );
+  assertEquals(
+    isOpenPlanForAgentRequest({
+      type: OPEN_PLAN_FOR_AGENT_MESSAGE,
+      agentId: "agent-1",
+      url: "https://evil.example",
+    }),
+    false,
+  );
+  assertEquals(
+    isListAgentTargetsResponse({
+      ok: true,
+      targets: [
+        {
+          id: "a1",
+          name: "Local",
+          isDefault: true,
+          authentication: "connected",
+          origin: "http://localhost:8080",
+        },
+      ],
+    }),
+    true,
+  );
+  assertEquals(
+    isListAgentTargetsResponse({
+      ok: true,
+      targets: [
+        {
+          id: "a1",
+          name: "Local",
+          isDefault: true,
+          authentication: "connected",
+          origin: "http://localhost:8080",
+          secret: "nope",
+        },
+      ],
+    }),
+    false,
+  );
+  assertEquals(
+    isListAgentTargetsResponse({ ok: false, error: { message: "Unavailable" } }),
+    true,
+  );
 });

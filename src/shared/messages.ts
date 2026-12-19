@@ -35,6 +35,18 @@ export const OPEN_NOTES_PANEL_MESSAGE = "point-and-shoot:open-notes-panel";
 /** Runtime message routed from a note card to the inspected page's preview layer. */
 export const NOTE_PREVIEW_MESSAGE = "point-and-shoot:note-preview";
 
+/** Runtime message requesting non-secret summaries of configured A2A agents. */
+export const LIST_AGENT_TARGETS_MESSAGE = "point-and-shoot:list-agent-targets";
+
+/** Runtime message sent by the toolbar to open the side panel targeting a configured agent id. */
+export const OPEN_PLAN_FOR_AGENT_MESSAGE = "point-and-shoot:open-plan-for-agent";
+
+/** Runtime message opening the extension options page to manage configured A2A agents. */
+export const OPEN_AGENTS_SETTINGS_MESSAGE = "point-and-shoot:open-agents-settings";
+
+/** `storage.session` key passing a validated pending agent target id to the side panel. */
+export const PENDING_AGENT_TARGET_SESSION_KEY = "a2a:pending-target-agent-id";
+
 /** State returned by the content realm after an overlay state query or toggle. */
 export interface OverlayStateResponse {
   readonly mounted: boolean;
@@ -540,4 +552,70 @@ export function isAddNoteResponse(message: unknown): message is AddNoteResponse 
     message.noteCount >= 0 &&
     typeof message.noteId === "string" &&
     typeof message.sessionId === "string";
+}
+
+/** Request sent from the content toolbar to open the side panel targeting a stored agent id. */
+export interface OpenPlanForAgentRequest {
+  readonly type: typeof OPEN_PLAN_FOR_AGENT_MESSAGE;
+  readonly agentId: string;
+}
+
+/** Non-secret agent target summary returned to content-script toolbar menus. */
+export interface AgentTargetSummaryMessage {
+  readonly id: string;
+  readonly name: string;
+  readonly isDefault: boolean;
+  readonly authentication: "connected" | "required" | "unsupported";
+  readonly origin: string;
+}
+
+/** Response returned by the background for `LIST_AGENT_TARGETS_MESSAGE`. */
+export type ListAgentTargetsResponse =
+  | { readonly ok: true; readonly targets: readonly AgentTargetSummaryMessage[] }
+  | { readonly ok: false; readonly error: { readonly message: string } };
+
+/**
+ * Narrows an untrusted runtime message to {@link OpenPlanForAgentRequest}.
+ *
+ * @param message Value received by the background runtime listener.
+ * @returns Whether the message carries only the message type and a non-empty agent id.
+ */
+export function isOpenPlanForAgentRequest(message: unknown): message is OpenPlanForAgentRequest {
+  return isRecord(message) &&
+    hasOnlyKeys(message, ["type", "agentId"]) &&
+    message.type === OPEN_PLAN_FOR_AGENT_MESSAGE &&
+    typeof message.agentId === "string" &&
+    message.agentId.length > 0;
+}
+
+function isAgentTargetSummaryMessage(candidate: unknown): candidate is AgentTargetSummaryMessage {
+  return isRecord(candidate) &&
+    hasOnlyKeys(candidate, ["id", "name", "isDefault", "authentication", "origin"]) &&
+    typeof candidate.id === "string" &&
+    candidate.id.length > 0 &&
+    typeof candidate.name === "string" &&
+    typeof candidate.isDefault === "boolean" &&
+    (candidate.authentication === "connected" ||
+      candidate.authentication === "required" ||
+      candidate.authentication === "unsupported") &&
+    typeof candidate.origin === "string";
+}
+
+/**
+ * Narrows an untrusted runtime reply to {@link ListAgentTargetsResponse}.
+ *
+ * @param message Value returned by the background target-summary handler.
+ * @returns Whether the reply contains safe target summaries or a typed error.
+ */
+export function isListAgentTargetsResponse(message: unknown): message is ListAgentTargetsResponse {
+  if (!isRecord(message) || typeof message.ok !== "boolean") return false;
+  if (!message.ok) {
+    return hasOnlyKeys(message, ["ok", "error"]) &&
+      isRecord(message.error) &&
+      hasOnlyKeys(message.error, ["message"]) &&
+      typeof message.error.message === "string";
+  }
+  return hasOnlyKeys(message, ["ok", "targets"]) &&
+    Array.isArray(message.targets) &&
+    message.targets.every(isAgentTargetSummaryMessage);
 }

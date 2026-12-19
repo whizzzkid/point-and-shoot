@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "currentVersionSummary": "Capture annotated UI evidence and export a local fix prompt from Chrome or Firefox.",
-  "sourceDigest": "45e240f726637fd004c3cf4a9f797b6cd9896d9f6f756a4e616b7708ce8bf653",
+  "sourceDigest": "557bf2a33bd579d6700b132e3f2cde4a1a9d84eb37b54a4aad41d5ffee19759b",
   "sourcePaths": [
     "build/build.ts",
     "build/icons.ts",
@@ -12,6 +12,8 @@
     "deno.lock",
     "src/background/activation.test.ts",
     "src/background/activation.ts",
+    "src/background/agents.test.ts",
+    "src/background/agents.ts",
     "src/background/capture.browser.test.ts",
     "src/background/capture.test.ts",
     "src/background/capture.ts",
@@ -192,6 +194,8 @@
     "src/ui/components/IconButton.tsx",
     "src/ui/components/Input.tsx",
     "src/ui/components/Select.tsx",
+    "src/ui/components/SplitButton.browser.test.ts",
+    "src/ui/components/SplitButton.tsx",
     "src/ui/components/Switch.tsx",
     "src/ui/components/Tabs.tsx",
     "src/ui/components/Toast.tsx",

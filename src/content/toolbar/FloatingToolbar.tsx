@@ -2,7 +2,15 @@
 
 import type { JSX } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { Badge, Button, Icon, IconButton, IconSpriteProvider } from "../../ui/components/index.ts";
+import type { AgentTargetSummary } from "../../shared/a2a/types.ts";
+import {
+  Badge,
+  Button,
+  Icon,
+  IconButton,
+  IconSpriteProvider,
+  SplitButton,
+} from "../../ui/components/index.ts";
 import {
   type PlacementRect,
   placeToolbar,
@@ -21,11 +29,14 @@ export type ToolbarTool = "select";
 /** Props accepted by {@link FloatingToolbar}. */
 export interface FloatingToolbarProps {
   readonly activeTool?: ToolbarTool | null;
+  readonly agents?: readonly AgentTargetSummary[];
   readonly iconSpriteUrl: string;
   readonly selection?: PlacementRect;
   readonly composer?: PlacementRect;
   readonly focusSelect?: boolean;
   readonly noteCount?: number;
+  readonly onManageAgents?: () => void;
+  readonly onSelectAgent?: (agentId: string) => void;
   readonly onSend?: () => void;
   readonly onToolChange?: (tool: ToolbarTool) => void;
   readonly ownerDocument?: Document;
@@ -244,10 +255,13 @@ function notesLabel(noteCount: number): string {
 export function FloatingToolbar(
   {
     activeTool,
+    agents,
     composer,
     focusSelect = false,
     iconSpriteUrl,
     noteCount = 0,
+    onManageAgents,
+    onSelectAgent,
     onSend,
     onToolChange,
     ownerDocument = document,
@@ -277,6 +291,18 @@ export function FloatingToolbar(
     insetInlineStart: `${positioned.placement.rect.left}px`,
     insetBlockStart: `${positioned.placement.rect.top}px`,
   };
+  const defaultAgent = agents?.find((agent) => agent.isDefault) ?? agents?.[0];
+  const hasAgents = agents !== undefined && agents.length > 0;
+  const menuItems = hasAgents
+    ? [
+      ...agents.map((agent) => ({
+        id: agent.id,
+        label: agent.name,
+        detail: agent.authentication === "connected" ? "Ready" : "Auth",
+      })),
+      ...(onManageAgents !== undefined ? [{ id: "__manage__", label: "Manage agents" }] : []),
+    ]
+    : [];
 
   return (
     <IconSpriteProvider url={iconSpriteUrl}>
@@ -301,13 +327,35 @@ export function FloatingToolbar(
         />
         <span aria-hidden="true" className="ps-toolbar-divider" />
         <Badge>{notesLabel(noteCount)}</Badge>
-        <Button
-          disabled={noteCount === 0}
-          size="sm"
-          {...(onSend === undefined ? {} : { onClick: onSend })}
-        >
-          Send to agent
-        </Button>
+        {hasAgents && defaultAgent !== undefined
+          ? (
+            <SplitButton
+              disabled={noteCount === 0}
+              items={menuItems}
+              label={`Send to ${defaultAgent.name}`}
+              menuLabel="Choose agent target"
+              onPrimaryClick={() => {
+                if (onSelectAgent !== undefined) onSelectAgent(defaultAgent.id);
+                else onSend?.();
+              }}
+              onSelectItem={(id) => {
+                if (id === "__manage__") {
+                  onManageAgents?.();
+                } else {
+                  onSelectAgent?.(id);
+                }
+              }}
+            />
+          )
+          : (
+            <Button
+              disabled={noteCount === 0}
+              size="sm"
+              {...(onSend === undefined ? {} : { onClick: onSend })}
+            >
+              Send to agent
+            </Button>
+          )}
       </div>
     </IconSpriteProvider>
   );

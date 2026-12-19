@@ -2,6 +2,7 @@
 
 import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import type { AgentTargetSummary } from "../shared/a2a/types.ts";
 import { Button, Input } from "../ui/components/index.ts";
 import { ElementPicker, type PickerSelection } from "./picker/ElementPicker.tsx";
 import type { SelectionRect } from "./picker/engine.ts";
@@ -14,12 +15,15 @@ const COMPOSER_WIDTH = 320;
 
 /** Props accepted by {@link CaptureOverlay}. */
 export interface CaptureOverlayProps {
+  readonly agents?: readonly AgentTargetSummary[];
   readonly iconSpriteUrl: string;
   readonly noteCount?: number;
   readonly onCancel?: () => void;
   readonly onDismiss?: () => void;
+  readonly onManageAgents?: () => void;
   readonly onPreviewChange?: (rect: SelectionRect | undefined) => void;
   readonly onSave?: (text: string) => Promise<void>;
+  readonly onSelectAgent?: (agentId: string) => void;
   readonly onSelection?: (selection: PickerSelection) => Promise<void> | void;
   readonly onSend?: () => void;
   readonly ownerDocument?: Document;
@@ -34,12 +38,15 @@ export interface CaptureOverlayProps {
  */
 export function CaptureOverlay(
   {
+    agents,
     iconSpriteUrl,
     noteCount = 0,
     onCancel,
     onDismiss,
+    onManageAgents,
     onPreviewChange,
     onSave,
+    onSelectAgent,
     onSelection,
     onSend,
     ownerDocument = document,
@@ -220,10 +227,13 @@ export function CaptureOverlay(
         : null}
       <FloatingToolbar
         activeTool={activeTool}
+        {...(agents === undefined ? {} : { agents })}
         focusSelect={focusToolbar}
         {...(composerOpen && composer !== undefined ? { composer } : {})}
         iconSpriteUrl={iconSpriteUrl}
         noteCount={noteCount}
+        {...(onManageAgents === undefined ? {} : { onManageAgents })}
+        {...(onSelectAgent === undefined ? {} : { onSelectAgent })}
         onToolChange={setActiveTool}
         ownerDocument={ownerDocument}
         ownerWindow={ownerWindow}
