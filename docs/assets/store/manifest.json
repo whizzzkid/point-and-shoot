@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "currentVersionSummary": "Capture annotated UI evidence and export a local fix prompt from Chrome or Firefox.",
-  "sourceDigest": "ef245b45ee5b2cdf7d7e351c5fe9e688a4a8ce1386fffdfc916044a3ea9e0cc4",
+  "sourceDigest": "45e240f726637fd004c3cf4a9f797b6cd9896d9f6f756a4e616b7708ce8bf653",
   "sourcePaths": [
     "build/build.ts",
     "build/icons.ts",
@@ -59,8 +59,11 @@
     "src/content/toolbar/placement.ts",
     "src/content/toolbar/toolbar.browser.test.ts",
     "src/content/toolbar/toolbar.css",
+    "src/options/AgentsSection.tsx",
     "src/options/Options.browser.test.ts",
     "src/options/Options.tsx",
+    "src/options/agents-model.test.ts",
+    "src/options/agents-model.ts",
     "src/options/index.html",
     "src/options/index.tsx",
     "src/options/options.css",
@@ -234,7 +237,7 @@
     },
     {
       "fileName": "05-privacy-settings.png",
-      "sha256": "5a0990a70e2e61025d1d5efd8f1fdfbadfdb404fb9172b97bc5ea206bdd608a1"
+      "sha256": "d04b3e6c96d97c87cb58a1a401ddfe56fb23833cc720ba4b6df7a92e6a39477f"
     },
     {
       "fileName": "small-promo.png",

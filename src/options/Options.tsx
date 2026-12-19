@@ -24,11 +24,14 @@ import {
 } from "../ui/components/index.ts";
 import type { OptionsRepository } from "./repository.ts";
 import type { Session } from "../shared/schema.ts";
+import type { AgentsController } from "./agents-model.ts";
+import { AgentsSection } from "./AgentsSection.tsx";
 
 const SECTIONS = [
   "General",
   "Capture",
   "Plan prompt",
+  "Agents",
   "Export & privacy",
   "Shortcuts",
   "Sessions",
@@ -86,6 +89,7 @@ type OptionsStatus =
 
 /** Props accepted by {@link Options}. */
 export interface OptionsProps {
+  readonly agentsController?: AgentsController;
   readonly autoTheme: Theme;
   readonly repository: OptionsRepository;
   readonly version: string;
@@ -170,7 +174,9 @@ function selectedMaximumDimension(value: string): ScreenshotMaxDimension {
  * @param props Settings repository, extension-page theme, and displayed version.
  * @returns Loading, error, and complete options-page states.
  */
-export function Options({ autoTheme, repository, version }: OptionsProps): JSX.Element {
+export function Options(
+  { agentsController, autoTheme, repository, version }: OptionsProps,
+): JSX.Element {
   const [settings, setSettings] = useState<ExtensionSettings>();
   const [shortcut, setShortcut] = useState("Not assigned");
   const [section, setSection] = useState<OptionsSection>("General");
@@ -452,6 +458,19 @@ export function Options({ autoTheme, repository, version }: OptionsProps): JSX.E
                     />
                   </div>
                 </>
+              )
+              : null}
+
+            {section === "Agents"
+              ? (
+                agentsController !== undefined
+                  ? <AgentsSection controller={agentsController} />
+                  : (
+                    <div className="ps-options-section-heading">
+                      <h2>Agents</h2>
+                      <p>Agent management is unavailable in this preview context.</p>
+                    </div>
+                  )
               )
               : null}
 
