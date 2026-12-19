@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "currentVersionSummary": "Capture annotated UI evidence and export a local fix prompt from Chrome or Firefox.",
-  "sourceDigest": "5c7d0b1d6804fb892de8214c1cf364e74ca24da9df12e9b8c08335e2ea18db23",
+  "sourceDigest": "23a948da988b6c886cdc70573bf0aeaaaf4c330deaf17fad5b712d1046be4154",
   "sourcePaths": [
     "build/build.ts",
     "build/icons.ts",
@@ -102,8 +102,14 @@
     "src/shared/a2a/client/validation.test.ts",
     "src/shared/a2a/discovery.test.ts",
     "src/shared/a2a/discovery.ts",
+    "src/shared/a2a/reconciliation.test.ts",
+    "src/shared/a2a/reconciliation.ts",
     "src/shared/a2a/remote-access.test.ts",
     "src/shared/a2a/remote-access.ts",
+    "src/shared/a2a/run-reducer.test.ts",
+    "src/shared/a2a/run-reducer.ts",
+    "src/shared/a2a/run-repository.test.ts",
+    "src/shared/a2a/run-repository.ts",
     "src/shared/a2a/types.ts",
     "src/shared/a2a/validation.test.ts",
     "src/shared/a2a/validation.ts",
