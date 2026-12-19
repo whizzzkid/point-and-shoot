@@ -286,6 +286,28 @@ Firefox's Marionette Xray wrappers also prevent the portable incremental parser 
 native typed-array chunks, so the Firefox smoke consumes raw native SSE while the portable parser is
 proved against the same fixture in Deno and Chromium. No broader cross-browser claim is implied.
 
+## Durable records and IndexedDB v3
+
+Phase 1 adds three dedicated IndexedDB object stores in database version 3 without altering the
+canonical capture `Session` schema (`SCHEMA_VERSION` remains unchanged):
+
+| Object store     | Key path                | Indexes                             | Purpose                                            |
+| ---------------- | ----------------------- | ----------------------------------- | -------------------------------------------------- |
+| `agents`         | `id`                    | `cardUrl`                           | Public Agent Card profiles, cache metadata, tenant |
+| `agentRuns`      | `id`                    | `sessionId`, `agentId`, `updatedAt` | Immutable outbound requests and run snapshots      |
+| `agentRunEvents` | `["runId", "sequence"]` | `runId`                             | Append-only ordered protocol events                |
+
+Each `AgentRun` records `deliveryMode` (`"plan"` or `"handover"`), exact `requestText`,
+`selectedNoteIds`, `targetSnapshot`, `negotiatedInputMode`, `securityRevision`, optional remote
+`taskState`, local `connectionState`, and `persistenceState` (`"complete"` or `"incomplete"`). Every
+read from these stores is runtime-validated by `src/shared/a2a/validation.ts`; raw records are never
+cast.
+
+Deleting one session via `deleteSession` deletes the `sessions` record plus all matching `agentRuns`
+and `agentRunEvents` in one readwrite transaction. `clearSessions` clears `sessions`, `agentRuns`,
+and `agentRunEvents` in one transaction while preserving configured `agents` profiles. Soft-deleting
+an agent preserves its historical runs via `targetSnapshot`.
+
 ## Rollback
 
 Remote A2A delivery can be disabled without changing local capture, copy, Markdown download, or ZIP

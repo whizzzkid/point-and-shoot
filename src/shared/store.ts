@@ -10,8 +10,14 @@
 import { type Session, validateSession } from "./schema.ts";
 
 export const DB_NAME = "point-and-shoot";
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
 const SESSIONS_STORE = "sessions";
+/** Object store for persisted public A2A Agent Card profiles (added in DB v3). */
+export const AGENTS_STORE = "agents";
+/** Object store for persisted A2A delivery run snapshots (added in DB v3). */
+export const AGENT_RUNS_STORE = "agentRuns";
+/** Object store for append-only A2A run events keyed by `[runId, sequence]` (added in DB v3). */
+export const AGENT_RUN_EVENTS_STORE = "agentRunEvents";
 
 /** Thrown by {@link putSession} when the browser's storage quota is exhausted. */
 export class QuotaExceededError extends Error {
@@ -90,16 +96,47 @@ const MIGRATIONS: readonly ((db: IDBDatabase, tx: IDBTransaction) => void)[] = [
       cursor.continue();
     };
   },
+  // v2 → v3: add A2A object stores without altering the canonical `sessions` schema.
+  (db) => {
+    if (!db.objectStoreNames.contains(AGENTS_STORE)) {
+      const agents = db.createObjectStore(AGENTS_STORE, { keyPath: "id" });
+      agents.createIndex("cardUrl", "cardUrl", { unique: false });
+    }
+    if (!db.objectStoreNames.contains(AGENT_RUNS_STORE)) {
+      const runs = db.createObjectStore(AGENT_RUNS_STORE, { keyPath: "id" });
+      runs.createIndex("sessionId", "sessionId", { unique: false });
+      runs.createIndex("agentId", "agentId", { unique: false });
+      runs.createIndex("updatedAt", "updatedAt", { unique: false });
+    }
+    if (!db.objectStoreNames.contains(AGENT_RUN_EVENTS_STORE)) {
+      const events = db.createObjectStore(AGENT_RUN_EVENTS_STORE, {
+        keyPath: ["runId", "sequence"],
+      });
+      events.createIndex("runId", "runId", { unique: false });
+    }
+  },
 ];
 
-function promisifyRequest<T>(request: IDBRequest<T>): Promise<T> {
+/**
+ * Wraps an `IDBRequest` in a Promise that settles on `onsuccess`/`onerror`.
+ *
+ * @param request - IndexedDB request to await.
+ * @returns The request result value.
+ */
+export function promisifyRequest<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
 }
 
-function promisifyTransaction(tx: IDBTransaction): Promise<void> {
+/**
+ * Wraps an `IDBTransaction` in a Promise that settles on completion, error, or abort.
+ *
+ * @param tx - IndexedDB transaction to await.
+ * @returns Resolves when the transaction commits.
+ */
+export function promisifyTransaction(tx: IDBTransaction): Promise<void> {
   return new Promise((resolve, reject) => {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
@@ -109,7 +146,13 @@ function promisifyTransaction(tx: IDBTransaction): Promise<void> {
   });
 }
 
-function isQuotaExceeded(error: unknown): boolean {
+/**
+ * Reports whether an IndexedDB error represents storage quota exhaustion.
+ *
+ * @param error - Unknown error caught from a transaction.
+ * @returns `true` if `error` is a `QuotaExceededError` `DOMException`.
+ */
+export function isQuotaExceeded(error: unknown): boolean {
   return error instanceof DOMException && error.name === "QuotaExceededError";
 }
 
@@ -189,17 +232,47 @@ export async function listSessions(db: IDBDatabase): Promise<Session[]> {
   return sessions;
 }
 
-/** Deletes a session by id. A no-op if no record has that id. */
+/**
+ * Deletes a session by id and cascades to matching A2A runs and events in one transaction.
+ * A no-op if no record has that id.
+ */
 export async function deleteSession(db: IDBDatabase, id: string): Promise<void> {
-  const tx = db.transaction(SESSIONS_STORE, "readwrite");
+  const tx = db.transaction(
+    [SESSIONS_STORE, AGENT_RUNS_STORE, AGENT_RUN_EVENTS_STORE],
+    "readwrite",
+  );
   tx.objectStore(SESSIONS_STORE).delete(id);
+
+  const runsStore = tx.objectStore(AGENT_RUNS_STORE);
+  const eventsStore = tx.objectStore(AGENT_RUN_EVENTS_STORE);
+  const runsBySession = runsStore.index("sessionId").getAllKeys(id);
+  runsBySession.onsuccess = () => {
+    for (const runKey of runsBySession.result) {
+      runsStore.delete(runKey);
+      const eventsCursorReq = eventsStore.index("runId").openKeyCursor(IDBKeyRange.only(runKey));
+      eventsCursorReq.onsuccess = () => {
+        const cursor = eventsCursorReq.result;
+        if (!cursor) return;
+        eventsStore.delete(cursor.primaryKey);
+        cursor.continue();
+      };
+    }
+  };
   await promisifyTransaction(tx);
 }
 
-/** Deletes every session in one transaction. Settings and other extension storage are untouched. */
+/**
+ * Deletes every session, agent run, and agent run event in one transaction.
+ * Configured agent profiles, settings, and other extension storage are untouched.
+ */
 export async function clearSessions(db: IDBDatabase): Promise<void> {
-  const tx = db.transaction(SESSIONS_STORE, "readwrite");
+  const tx = db.transaction(
+    [SESSIONS_STORE, AGENT_RUNS_STORE, AGENT_RUN_EVENTS_STORE],
+    "readwrite",
+  );
   tx.objectStore(SESSIONS_STORE).clear();
+  tx.objectStore(AGENT_RUNS_STORE).clear();
+  tx.objectStore(AGENT_RUN_EVENTS_STORE).clear();
   await promisifyTransaction(tx);
 }
 

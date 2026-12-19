@@ -44,11 +44,16 @@ function resetDb(): Promise<void> {
   });
 }
 
-Deno.test("openStore - creates the sessions store via the v0->v1 migration on a fresh database", async () => {
+Deno.test("openStore - creates the sessions and A2A stores on a fresh database", async () => {
   await resetDb();
   const db = await openStore();
   try {
-    assertEquals(Array.from(db.objectStoreNames), ["sessions"]);
+    assertEquals(Array.from(db.objectStoreNames), [
+      "agentRunEvents",
+      "agentRuns",
+      "agents",
+      "sessions",
+    ]);
   } finally {
     db.close();
   }
@@ -283,5 +288,95 @@ Deno.test("putSession - surfaces a quota-exceeded write as a typed QuotaExceeded
     await assertRejects(() => putSession(db, makeSession("session-1")), QuotaExceededError);
   } finally {
     db.close();
+  }
+});
+
+Deno.test("openStore - v2 -> v3 adds A2A stores without altering existing sessions", async () => {
+  await resetDb();
+  const seed = await new Promise<IDBDatabase>((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 2);
+    req.onupgradeneeded = () => {
+      req.result.createObjectStore("sessions", { keyPath: "id" });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  await new Promise<void>((resolve, reject) => {
+    const tx = seed.transaction("sessions", "readwrite");
+    tx.objectStore("sessions").put(makeSession("keep-me", { domain: "example.com" }));
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  seed.close();
+
+  const db = await openStore();
+  try {
+    assertEquals(Array.from(db.objectStoreNames), [
+      "agentRunEvents",
+      "agentRuns",
+      "agents",
+      "sessions",
+    ]);
+    assertEquals((await getSession(db, "keep-me"))?.domain, "example.com");
+  } finally {
+    db.close();
+    await resetDb();
+  }
+});
+
+Deno.test("deleteSession and clearSessions - cascade runs/events while preserving agents", async () => {
+  await resetDb();
+  const db = await openStore();
+  try {
+    await putSession(db, makeSession("s1"));
+    await putSession(db, makeSession("s2"));
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(["agents", "agentRuns", "agentRunEvents"], "readwrite");
+      tx.objectStore("agents").put({ id: "agent-1", cardUrl: "https://a.example/card" });
+      tx.objectStore("agentRuns").put({ id: "r1", sessionId: "s1", agentId: "agent-1" });
+      tx.objectStore("agentRuns").put({ id: "r2", sessionId: "s2", agentId: "agent-1" });
+      tx.objectStore("agentRunEvents").put({ runId: "r1", sequence: 1 });
+      tx.objectStore("agentRunEvents").put({ runId: "r1", sequence: 2 });
+      tx.objectStore("agentRunEvents").put({ runId: "r2", sequence: 1 });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+
+    await deleteSession(db, "s1");
+
+    const afterDelete = await new Promise<{
+      agents: number;
+      runs: string[];
+      events: Array<[string, number]>;
+    }>((resolve, reject) => {
+      const tx = db.transaction(["agents", "agentRuns", "agentRunEvents"], "readonly");
+      const a = tx.objectStore("agents").count();
+      const r = tx.objectStore("agentRuns").getAllKeys();
+      const e = tx.objectStore("agentRunEvents").getAllKeys();
+      tx.oncomplete = () =>
+        resolve({
+          agents: a.result,
+          runs: r.result as string[],
+          events: e.result as Array<[string, number]>,
+        });
+      tx.onerror = () => reject(tx.error);
+    });
+    assertEquals(afterDelete, { agents: 1, runs: ["r2"], events: [["r2", 1]] });
+
+    await clearSessions(db);
+    const afterClear = await new Promise<{ agents: number; runs: number; events: number }>(
+      (resolve, reject) => {
+        const tx = db.transaction(["agents", "agentRuns", "agentRunEvents"], "readonly");
+        const a = tx.objectStore("agents").count();
+        const r = tx.objectStore("agentRuns").count();
+        const e = tx.objectStore("agentRunEvents").count();
+        tx.oncomplete = () => resolve({ agents: a.result, runs: r.result, events: e.result });
+        tx.onerror = () => reject(tx.error);
+      },
+    );
+    assertEquals(afterClear, { agents: 1, runs: 0, events: 0 });
+  } finally {
+    db.close();
+    await resetDb();
   }
 });

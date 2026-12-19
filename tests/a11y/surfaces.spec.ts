@@ -34,7 +34,7 @@ async function seedExtension(serviceWorker: Worker): Promise<void> {
       });
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
         // Keep in sync with `src/shared/store.ts:DB_VERSION`.
-        const request = indexedDB.open("point-and-shoot", 2);
+        const request = indexedDB.open("point-and-shoot", 3);
         request.onupgradeneeded = () => {
           if (!request.result.objectStoreNames.contains("sessions")) {
             request.result.createObjectStore("sessions", { keyPath: "id" });
