@@ -14,6 +14,7 @@ export { Icon, type IconProps, IconSpriteProvider, type IconSpriteProviderProps 
 export { IconButton, type IconButtonProps } from "./IconButton.tsx";
 export { Input, type InputProps } from "./Input.tsx";
 export { Select, type SelectOption, type SelectProps } from "./Select.tsx";
+export { SplitButton, type SplitButtonItem, type SplitButtonProps } from "./SplitButton.tsx";
 export { Switch, type SwitchProps } from "./Switch.tsx";
 export { Tabs, type TabsProps } from "./Tabs.tsx";
 export { Toast, type ToastProps } from "./Toast.tsx";

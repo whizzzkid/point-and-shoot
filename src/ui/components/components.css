@@ -737,6 +737,112 @@ button.ps-capture-minimap:focus-visible {
   white-space: nowrap;
 }
 
+.ps-split-button {
+  display: inline-flex;
+  position: relative;
+}
+
+.ps-split-button__primary,
+.ps-split-button__toggle {
+  align-items: center;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
+  cursor: pointer;
+  display: inline-flex;
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  justify-content: center;
+  line-height: 1;
+  padding: var(--space-1) var(--space-2);
+  white-space: nowrap;
+}
+
+.ps-split-button__primary {
+  border-end-start-radius: var(--radius-sm);
+  border-start-start-radius: var(--radius-sm);
+}
+
+.ps-split-button__toggle {
+  border-end-end-radius: var(--radius-sm);
+  border-inline-start: 0;
+  border-start-end-radius: var(--radius-sm);
+  padding-inline: var(--space-1);
+}
+
+.ps-split-button__primary:hover:not(:disabled),
+.ps-split-button__toggle:hover:not(:disabled),
+.ps-split-button__item:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.ps-split-button__primary:focus-visible,
+.ps-split-button__toggle:focus-visible,
+.ps-split-button__item:focus-visible {
+  box-shadow: var(--shadow-focus);
+  outline: none;
+  position: relative;
+  z-index: 1;
+}
+
+.ps-split-button__primary:disabled {
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.ps-split-button__caret {
+  border-block-end: calc(var(--space-1) / 2) solid currentColor;
+  border-inline-end: calc(var(--space-1) / 2) solid currentColor;
+  display: block;
+  height: calc(var(--space-1) + calc(var(--space-1) / 2));
+  transform: translateY(-1px) rotate(45deg);
+  width: calc(var(--space-1) + calc(var(--space-1) / 2));
+}
+
+.ps-split-button__menu {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  inset-block-end: calc(100% + var(--space-1));
+  inset-inline-end: 0;
+  min-inline-size: calc(var(--space-24) * 2);
+  padding: var(--space-1);
+  position: absolute;
+  z-index: 20;
+}
+
+.ps-split-button__item {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  cursor: pointer;
+  display: flex;
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  gap: var(--space-2);
+  justify-content: space-between;
+  padding: var(--space-2);
+  text-align: start;
+}
+
+.ps-split-button__item-detail {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+}
+
+.ps-split-button__empty {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  padding: var(--space-2);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ps-switch,
   .ps-switch__thumb,

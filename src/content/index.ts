@@ -19,10 +19,15 @@ import { browser } from "../shared/browser.ts";
 import iconSprite from "../shared/design/icons.svg" with { type: "text" };
 import {
   GET_OVERLAY_STATE_MESSAGE,
+  isListAgentTargetsResponse,
   isNotePreviewRequest,
+  LIST_AGENT_TARGETS_MESSAGE,
+  OPEN_AGENTS_SETTINGS_MESSAGE,
   OPEN_NOTES_PANEL_MESSAGE,
+  OPEN_PLAN_FOR_AGENT_MESSAGE,
   TOGGLE_OVERLAY_MESSAGE,
 } from "../shared/messages.ts";
+import type { AgentTargetSummary } from "../shared/a2a/types.ts";
 import { DEFAULT_SETTINGS, type ExtensionSettings } from "../shared/settings.ts";
 import { resolveTheme, sampleBackdrop, watchTheme } from "../shared/theme.ts";
 import { CaptureOverlay } from "./CaptureOverlay.tsx";
@@ -85,17 +90,24 @@ function mountOverlay(
   });
   let isMounted = true;
   let noteCount = 0;
+  let agents: readonly AgentTargetSummary[] = [];
   let pending:
     | { readonly capture: RegionCapture; readonly selection: PickerSelection }
     | undefined;
   const renderOverlay = (): void => {
     render(
       h(CaptureOverlay, {
+        agents,
         iconSpriteUrl: "",
         onCancel: () => {
           pending = undefined;
         },
         onDismiss,
+        onManageAgents: () => {
+          void browser.runtime.sendMessage(OPEN_AGENTS_SETTINGS_MESSAGE).catch((error: unknown) => {
+            console.error("point-and-shoot: agents settings failed to open", error);
+          });
+        },
         onSave: async (text) => {
           if (pending === undefined) throw new Error("The pending capture is no longer available.");
           await saveCapturedSelection(
@@ -106,6 +118,14 @@ function mountOverlay(
             { title: document.title, url: ownerWindow.location.href },
           );
           pending = undefined;
+        },
+        onSelectAgent: (agentId) => {
+          void browser.runtime.sendMessage({
+            type: OPEN_PLAN_FOR_AGENT_MESSAGE,
+            agentId,
+          }).catch((error: unknown) => {
+            console.error("point-and-shoot: notes panel failed to open for agent", error);
+          });
         },
         onSelection: async (selection) => {
           const [capture, enrichedSelection] = await Promise.all([
@@ -135,6 +155,13 @@ function mountOverlay(
     );
   };
   renderOverlay();
+  void browser.runtime.sendMessage(LIST_AGENT_TARGETS_MESSAGE)
+    .then((response: unknown) => {
+      if (!isMounted || !isListAgentTargetsResponse(response) || !response.ok) return;
+      agents = response.targets;
+      renderOverlay();
+    })
+    .catch(() => undefined);
   const stopSessionSummary = watchSessionSummary(browser, (summary) => {
     noteCount = summary.active ? summary.noteCount : 0;
     if (isMounted) renderOverlay();

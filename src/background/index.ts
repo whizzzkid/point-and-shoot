@@ -1,6 +1,7 @@
 /** Background entry point for gesture-driven overlay activation. */
 
 import { createActivationController, registerActivationHandlers } from "./activation.ts";
+import { registerAgentTargetHandlers } from "./agents.ts";
 import { browser } from "../shared/browser.ts";
 import { registerCaptureHandler } from "./capture.ts";
 import { registerFrameworkProbeHandler } from "./framework-probe.ts";
@@ -32,6 +33,7 @@ registerActivationHandlers(
   activation,
   () => sessionAction.synchronize(),
 );
+registerAgentTargetHandlers(browser);
 registerCaptureHandler(browser);
 registerFrameworkProbeHandler(browser);
 registerNoteHandler(browser, sessions);
