@@ -217,3 +217,51 @@ Deno.test("browser toolbar refuses to start a session on a restricted page", asy
     await context.close();
   }
 });
+
+Deno.test(
+  "browser toolbar mounts overlay in one click after navigation, Escape, or cross-origin tab switch",
+  async () => {
+    const { context, extensionId, serviceWorker } = await launchExtension();
+    const fixture = startFixtureServer();
+
+    try {
+      await runWithFailureTrace(context, "session-action-remount-and-cross-origin", async () => {
+        const page = await context.newPage();
+        await page.goto(`${fixture.base}/light.html`);
+
+        // Start a session on the first origin.
+        await triggerExtensionAction(context, page, extensionId);
+        await waitForHostCount(page, 1);
+        const initialSession = await readStoredSession(serviceWorker);
+
+        // Dismiss with Escape, then click toolbar once: overlay must mount immediately.
+        await page.keyboard.press("Escape");
+        await waitForHostCount(page, 0);
+        await triggerExtensionAction(context, page, extensionId);
+        await waitForHostCount(page, 1);
+        assertEquals((await readStoredSession(serviceWorker)).activeId, initialSession.activeId);
+
+        // Navigate to another page on the same origin, then click toolbar once: overlay must mount.
+        await page.goto(`${fixture.base}/dark.html`);
+        await waitForHostCount(page, 0);
+        await triggerExtensionAction(context, page, extensionId);
+        await waitForHostCount(page, 1);
+        assertEquals((await readStoredSession(serviceWorker)).activeId, initialSession.activeId);
+
+        // Switch to an already-open tab on a different domain: one toolbar click must mount the
+        // overlay immediately and start a fresh session for that domain rather than pausing.
+        const secondTab = await context.newPage();
+        await secondTab.goto(
+          `${fixture.crossOriginBase.replace("127.0.0.1", "localhost")}/index.html`,
+        );
+        await triggerExtensionAction(context, secondTab, extensionId);
+        await waitForHostCount(secondTab, 1);
+        const secondSession = await readStoredSession(serviceWorker);
+        assertNotEquals(secondSession.activeId, initialSession.activeId);
+      });
+    } finally {
+      await fixture.close();
+      await context.close();
+    }
+  },
+);

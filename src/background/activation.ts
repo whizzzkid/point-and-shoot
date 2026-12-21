@@ -45,6 +45,13 @@ export interface ActivationController {
    */
   mount(tabId: number): Promise<ActivationOutcome>;
   /**
+   * Checks whether a tab currently has a live, mounted overlay without injecting a missing realm.
+   *
+   * @param tabId Browser tab to inspect.
+   * @returns `true` when the tab's content realm responds with `mounted: true`; `false` otherwise.
+   */
+  isMounted(tabId: number): Promise<boolean>;
+  /**
    * Ensures the overlay is unmounted without injecting a missing content realm.
    *
    * @param tabId Browser tab whose overlay should be removed.
@@ -173,6 +180,13 @@ export function createActivationController(browser: ActivationBrowser): Activati
   };
 
   return {
+    async isMounted(tabId): Promise<boolean> {
+      const existing = inFlight.get(tabId);
+      if (existing !== undefined) {
+        await existing.promise.catch(() => undefined);
+      }
+      return (await readOverlayState(browser, tabId)) === true;
+    },
     mount(tabId): Promise<ActivationOutcome> {
       return request(tabId, "mount", () => mountOnce(browser, tabId));
     },

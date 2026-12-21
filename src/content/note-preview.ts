@@ -207,9 +207,15 @@ export function createNotePreviewLayer(
     host.setAttribute(PREVIEW_HOST_ATTRIBUTE, "");
     defendHost(host);
     root = host.attachShadow({ mode: "closed" });
-    const style = ownerDocument.createElement("style");
-    style.textContent = PREVIEW_STYLES;
-    root.append(style);
+    if (typeof CSSStyleSheet === "function" && "adoptedStyleSheets" in root) {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(PREVIEW_STYLES);
+      root.adoptedStyleSheets = [sheet];
+    } else {
+      const style = ownerDocument.createElement("style");
+      style.textContent = PREVIEW_STYLES;
+      root.append(style);
+    }
     ownerDocument.documentElement.append(host);
     return root;
   };

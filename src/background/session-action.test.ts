@@ -47,20 +47,28 @@ function createFakes(initial: Session | null = null): {
   readonly calls: string[];
   readonly service: SessionService;
   click(tabId: number, title?: string, url?: string): void;
+  setMounted(value: boolean): void;
   setMountOutcome(outcome: ActivationOutcome): void;
 } {
   const calls: string[] = [];
   let active = initial;
+  let mounted = initial !== null && initial.pausedAt == null;
   let mountOutcome: ActivationOutcome = { mounted: true, result: "injected" };
   let clickListener: ActionClickedListener | undefined;
   const activation: ActivationController = {
+    isMounted(tabId) {
+      calls.push(`activation.isMounted:${tabId}`);
+      return Promise.resolve(mounted);
+    },
     mount(tabId) {
       calls.push(`activation.mount:${tabId}`);
+      if (mountOutcome.result !== "unavailable") mounted = true;
       return Promise.resolve(mountOutcome);
     },
     toggle: () => Promise.reject(new Error("not used")),
     unmount(tabId) {
       calls.push(`activation.unmount:${tabId}`);
+      mounted = false;
       return Promise.resolve({ mounted: false, result: "toggled" });
     },
   };
@@ -127,6 +135,9 @@ function createFakes(initial: Session | null = null): {
       clickListener?.(tab);
     },
     service,
+    setMounted(value) {
+      mounted = value;
+    },
     setMountOutcome(outcome) {
       mountOutcome = outcome;
     },
@@ -193,6 +204,7 @@ Deno.test(
     });
     assertEquals(fake.calls, [
       "session.load",
+      "activation.isMounted:7",
       "activation.unmount:7",
       "session.pause",
       "action.badge:3",
@@ -363,9 +375,96 @@ Deno.test("session action restores the overlay and reports a pause failure", asy
 
   assertEquals(fake.calls, [
     "session.load",
+    "activation.isMounted:7",
     "activation.unmount:7",
     "activation.mount:7",
     "action.badge:!",
     "action.title:Point and Shoot — session could not pause",
   ]);
 });
+
+Deno.test(
+  "session action mounts overlay without pausing when a running session has no overlay on the tab",
+  async () => {
+    const fake = createFakes(session(2));
+    fake.setMounted(false);
+    const controller = createSessionActionController(fake.browser, fake.activation, fake.service);
+
+    assertEquals(await controller.toggle(7, "Issues", "https://example.com/issues"), {
+      noteCount: 2,
+      sessionId: "session-1",
+      state: "resumed",
+    });
+    assertEquals(fake.calls, [
+      "session.load",
+      "activation.isMounted:7",
+      "activation.mount:7",
+      "action.badge:2",
+      "action.title:Point and Shoot — Pause session (2 notes)",
+    ]);
+  },
+);
+
+Deno.test(
+  "session action reports unavailable without pausing when an unmounted tab rejects injection",
+  async () => {
+    const fake = createFakes(session(2));
+    fake.setMounted(false);
+    fake.setMountOutcome({ mounted: false, result: "unavailable" });
+    const controller = createSessionActionController(fake.browser, fake.activation, fake.service);
+
+    assertEquals(await controller.toggle(7, "Extensions", "chrome://extensions/"), {
+      state: "unavailable",
+    });
+    assertEquals(fake.calls, [
+      "session.load",
+      "activation.isMounted:7",
+      "activation.mount:7",
+      "action.badge:!",
+      "action.title:Point and Shoot — unavailable on this page",
+    ]);
+  },
+);
+
+Deno.test(
+  "session action starts a fresh session when clicked on a different domain than the active session",
+  async () => {
+    const fake = createFakes(session(2));
+    fake.setMounted(false);
+    const controller = createSessionActionController(fake.browser, fake.activation, fake.service);
+
+    assertEquals(await controller.toggle(9, "GitHub", "https://github.com/whizzzkid"), {
+      noteCount: 0,
+      sessionId: "session-1",
+      state: "started",
+    });
+    assertEquals(fake.calls, [
+      "session.load",
+      "activation.mount:9",
+      "session.end",
+      "session.start:GitHub:https://github.com/whizzzkid",
+      "action.badge:0",
+      "action.title:Point and Shoot — Pause session (0 notes)",
+    ]);
+  },
+);
+
+Deno.test(
+  "session action keeps the active session intact when a different-domain tab is unavailable",
+  async () => {
+    const fake = createFakes(session(2));
+    fake.setMounted(false);
+    fake.setMountOutcome({ mounted: false, result: "unavailable" });
+    const controller = createSessionActionController(fake.browser, fake.activation, fake.service);
+
+    assertEquals(await controller.toggle(9, "GitHub", "https://github.com/whizzzkid"), {
+      state: "unavailable",
+    });
+    assertEquals(fake.calls, [
+      "session.load",
+      "activation.mount:9",
+      "action.badge:!",
+      "action.title:Point and Shoot — unavailable on this page",
+    ]);
+  },
+);

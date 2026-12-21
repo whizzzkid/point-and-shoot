@@ -153,6 +153,29 @@ Deno.test("activation - unmount does not inject a missing content realm", async 
   assertEquals(fake.calls, ["tabs.sendMessage:7"]);
 });
 
+Deno.test("activation - isMounted reports live state without injecting a missing realm", async () => {
+  const missing = createFakeActivationBrowser();
+  assertEquals(await createActivationController(missing.browser).isMounted(7), false);
+  assertEquals(missing.calls, ["tabs.sendMessage:7"]);
+
+  const present = createFakeActivationBrowser();
+  let mounted = true;
+  const browser: ActivationBrowser = {
+    ...present.browser,
+    tabs: {
+      ...present.browser.tabs,
+      sendMessage(tabId, message) {
+        present.calls.push(`tabs.sendMessage:${tabId}:${String(message)}`);
+        return Promise.resolve({ mounted });
+      },
+    },
+  };
+  const controller = createActivationController(browser);
+  assertEquals(await controller.isMounted(7), true);
+  mounted = false;
+  assertEquals(await controller.isMounted(7), false);
+});
+
 Deno.test("activation - concurrent requests share one injection", async () => {
   const calls: string[] = [];
   let releaseMessage: (() => void) | undefined;
