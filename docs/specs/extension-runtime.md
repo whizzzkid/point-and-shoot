@@ -71,8 +71,12 @@ theme.
 
 ### Element evidence
 
-The picker supports pointer selection, drag-box selection, and keyboard traversal. Escape removes
-the injected picker and composer UI while leaving the active session and its stored notes intact.
+The picker supports pointer selection, drag-box selection, and keyboard traversal. While the overlay
+is mounted, it blocks host-page keyboard shortcuts (`keydown`, `keypress`, and `keyup`) in window
+capture phase for page-targeted keys and stops shadow-root keystrokes at the shadow host before they
+bubble to `document` or `window`, so typing in the note composer cannot trigger site keybindings.
+Escape removes the injected picker and composer UI (suppressing the matching `Escape` `keyup`),
+restores normal page keyboard handling, and leaves the active session and its stored notes intact.
 Selecting a target opens the note composer before anything is persisted. `Save note` captures the
 selection with the entered text, `Save without note` captures it with an empty body, and `Cancel`
 discards the pending capture without changing stored notes.
