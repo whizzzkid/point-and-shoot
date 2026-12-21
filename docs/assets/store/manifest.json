@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "currentVersionSummary": "Capture annotated UI evidence and export a local fix prompt from Chrome or Firefox.",
-  "sourceDigest": "dda44776c6d7608d72cccfbf735fa76542de21fa6c190872f721568210d2e4d2",
+  "sourceDigest": "bd8f28c29f9dbbec7dcb4807603e0d80eb96b3473f641f3b3aa81adc7ca5891e",
   "sourcePaths": [
     "build/build.ts",
     "build/icons.ts",
@@ -174,19 +174,19 @@
     },
     {
       "fileName": "02-notes-review.png",
-      "sha256": "3cec013f3f2b4e36f864ba13e0fca0782e374f85711bcf4de3dfbaa38af8adab"
+      "sha256": "8f562defe93df325a381ccb8091b44bc24a6f9904ab2c98a4f4936fc98fb7709"
     },
     {
       "fileName": "03-note-hover-highlight.png",
-      "sha256": "4a6cf1738027230a1d48d94483e1189306519d6a14dda9205c4f960bbc30c4d1"
+      "sha256": "7cdf40e115d2e34c084491462069a674929987f057727cc675ef06dac96ce07b"
     },
     {
       "fileName": "04-compiled-plan.png",
-      "sha256": "3d80c9541791281a3079d8f74bd7010e15dd8f1322969d9146db9ab951399892"
+      "sha256": "3ab54a0f63d53a94a99c66bb815cfa7e7ca98e4cdf103868ff24cc658ec87e97"
     },
     {
       "fileName": "05-privacy-settings.png",
-      "sha256": "997e062b11b8e418b8ef678ef671ed3bbd648ccffd60de005248589df227c004"
+      "sha256": "5a0990a70e2e61025d1d5efd8f1fdfbadfdb404fb9172b97bc5ea206bdd608a1"
     },
     {
       "fileName": "small-promo.png",

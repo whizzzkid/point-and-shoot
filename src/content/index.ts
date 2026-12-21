@@ -201,14 +201,22 @@ function initializeContent(initialSettings: ExtensionSettings): void {
   console.log("point-and-shoot: content script ready");
 }
 
-const contentState = document.documentElement.dataset.pointAndShootContentReady;
-if (contentState === "true" || contentState === "initializing") {
+const CONTENT_STATE_KEY = Symbol.for("point-and-shoot.content-state");
+const realmScope = globalThis as Record<symbol, "initializing" | "ready" | undefined>;
+const contentState = realmScope[CONTENT_STATE_KEY];
+if (contentState === "ready" || contentState === "initializing") {
   console.log("point-and-shoot: content script already present, skipping re-init");
 } else {
+  realmScope[CONTENT_STATE_KEY] = "initializing";
   document.documentElement.dataset.pointAndShootContentReady = "initializing";
   try {
+    for (const staleHost of document.querySelectorAll("[data-point-and-shoot-host]")) {
+      staleHost.remove();
+    }
     initializeContent(DEFAULT_SETTINGS);
+    realmScope[CONTENT_STATE_KEY] = "ready";
   } catch (error: unknown) {
+    delete realmScope[CONTENT_STATE_KEY];
     delete document.documentElement.dataset.pointAndShootContentReady;
     console.error("point-and-shoot: content script failed to initialize", error);
   }

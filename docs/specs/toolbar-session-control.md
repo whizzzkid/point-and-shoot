@@ -41,15 +41,22 @@ When no active session exists, a toolbar click:
 
 When an active session is running (not paused), a toolbar click:
 
-1. Unmounts the overlay on the clicked tab without injecting a missing content realm.
-2. Stamps the session's `pausedAt`. `activeSessionId` is retained; `endedAt` stays `null`.
-3. Updates the action badge and title to the paused state.
+1. If the clicked tab belongs to a different domain than the active session, mounts the overlay on
+   the clicked tab, ends the previous session, and starts a fresh session for the new domain (a
+   restricted tab shows the unavailable state without ending the previous session).
+2. If the overlay is not currently mounted on the clicked tab (for example after navigating to a new
+   page, pressing `Escape`, or switching to another tab on the same site), mounts the overlay on the
+   clicked tab and keeps the running session active without pausing it.
+3. If the overlay is currently mounted on the clicked tab, unmounts the overlay, stamps the
+   session's `pausedAt` (`activeSessionId` is retained; `endedAt` stays `null`), and updates the
+   action badge and title to the paused state.
 
 When an active session is paused, a toolbar click:
 
-1. Ensures the overlay is mounted on the clicked tab.
-2. Clears the session's `pausedAt`.
-3. Updates the action badge and title to the running state.
+1. If the clicked tab belongs to a different domain than the paused session, mounts the overlay on
+   the clicked tab, ends the paused session, and starts a fresh session for the new domain.
+2. Otherwise ensures the overlay is mounted on the clicked tab, clears the session's `pausedAt`, and
+   updates the action badge and title to the running state.
 
 Only Compile Plan in the side panel completes a session — it stamps `endedAt`, clears `pausedAt`,
 drops `activeSessionId`, and keeps `displaySessionId` pointing at the completed record. The next
@@ -57,13 +64,14 @@ toolbar click after completion creates a fresh session. Concurrent lifecycle and
 serialize through one background service, so a capture cannot append after the same session has
 ended.
 
-### Overlay follows page navigation
+### Overlay across page navigation
 
 The background registers a `tabs.onUpdated` listener. When the listener sees
-`changeInfo.status === "complete"` and the active session's `pausedAt` is `null`, it asks the
-activation controller to mount the overlay in the completed tab. This keeps note capture available
-across page navigations without requiring the user to re-click the toolbar. Paused sessions do not
-follow navigation; restricted pages are ignored via the existing `unavailable` activation outcome.
+`changeInfo.status === "complete"` and the active session's `pausedAt` is `null`, it keeps the
+action badge and title synchronized with the ongoing session (and ends the session if a visible
+navigation lands on a different domain). Because ADR-0002 limits the extension to `activeTab` (which
+the browser revokes on navigation), the overlay itself is mounted on the new page in a single
+toolbar click without pausing the session. Paused sessions do not follow navigation.
 
 ## Action badge and tooltip
 

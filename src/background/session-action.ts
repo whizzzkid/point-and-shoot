@@ -1,6 +1,6 @@
 import type { BrowserShim } from "../shared/browser.ts";
 import type { ActivationController } from "./activation.ts";
-import type { SessionService } from "./session.ts";
+import { domainFromUrl, type SessionService } from "./session.ts";
 import {
   type ActiveSessionSummary,
   GET_ACTIVE_SESSION_SUMMARY_MESSAGE,
@@ -160,10 +160,56 @@ export function createSessionActionController(
     toggle: (tabId, pageTitle, pageUrl) =>
       enqueue(async () => {
         const active = await sessions.loadActive();
+        const tabDomain = pageUrl ? domainFromUrl(pageUrl) : null;
 
-        // Active + running → pause. Keep the session pointer so the next click resumes rather
-        // than starting a new one, which is the whole point of the pause/resume model.
+        // Active session on a different domain → start a fresh session on the clicked tab once
+        // the page accepts injection, ending the previous session only after mount succeeds so a
+        // restricted tab never disturbs an ongoing capture.
+        if (
+          active !== null &&
+          tabDomain !== null &&
+          active.domain !== null &&
+          active.domain !== tabDomain
+        ) {
+          const outcome = await activation.mount(tabId);
+          if (outcome.result === "unavailable") {
+            await showUnavailable(browser);
+            return { state: "unavailable" };
+          }
+          try {
+            await sessions.end();
+            const started = await sessions.start(pageTitle, pageUrl);
+            await showRunning(browser, started.notes.length);
+            return {
+              noteCount: started.notes.length,
+              sessionId: started.id,
+              state: "started",
+            };
+          } catch (error) {
+            await activation.unmount(tabId).catch(() => undefined);
+            await showFailure(browser, "start");
+            throw error;
+          }
+        }
+
+        // Active + running: if the overlay is mounted on this tab, pause the session; if not
+        // (after navigation, Escape dismissal, or switching tabs on the same site), mount the
+        // overlay on this tab so one toolbar click always restores capture.
         if (active !== null && active.pausedAt == null) {
+          if (!(await activation.isMounted(tabId))) {
+            const outcome = await activation.mount(tabId);
+            if (outcome.result === "unavailable") {
+              await showUnavailable(browser);
+              return { state: "unavailable" };
+            }
+            await showRunning(browser, active.notes.length);
+            return {
+              noteCount: active.notes.length,
+              sessionId: active.id,
+              state: "resumed",
+            };
+          }
+
           await activation.unmount(tabId);
           try {
             const paused = await sessions.pause();
@@ -181,7 +227,7 @@ export function createSessionActionController(
         }
 
         // Active + paused → resume. Re-mount the overlay in the clicked tab; note that the
-        // background's `tabs.onUpdated` listener also mounts the overlay after navigation while
+        // background's `tabs.onUpdated` listener keeps the badge in sync after navigation while
         // the session is running, so a resumed session keeps working across pages.
         if (active !== null && active.pausedAt != null) {
           const outcome = await activation.mount(tabId);
