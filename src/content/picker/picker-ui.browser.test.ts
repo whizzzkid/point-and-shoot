@@ -21,6 +21,7 @@ interface PickerUiSummary {
     }
     | undefined;
   readonly composerOpen: boolean;
+  readonly composerValue: string | undefined;
   readonly error: string | null | undefined;
   readonly focusedLabel: string | null | undefined;
   readonly latestCount: number;
@@ -352,6 +353,138 @@ Deno.test("element picker reports a cross-origin iframe instead of silently sele
       return harness.summary();
     });
     assertEquals(escaped.overlayCount, 0);
+  } finally {
+    await browser.close();
+    await fixture.close();
+  }
+});
+
+Deno.test("capture overlay blocks host-page keyboard shortcuts while active and restores them on Escape", async () => {
+  const fixture = startFixtureServer();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1_000, height: 900 } });
+    await page.goto(`${fixture.base}/index.html`);
+    await page.evaluate(() => {
+      const searchInput = document.createElement("input");
+      searchInput.id = "page-search";
+      document.body.append(searchInput);
+
+      const triggered: string[] = [];
+      const recordShortcut = (source: string) => (event: KeyboardEvent) => {
+        if (event.target instanceof HTMLElement && event.target.matches("input, textarea")) return;
+        triggered.push(`${source}:${event.type}:${event.key}`);
+        if (event.type === "keydown" && event.key === "/") {
+          event.preventDefault();
+          searchInput.focus();
+        }
+      };
+
+      document.addEventListener("keydown", recordShortcut("doc-bubble"));
+      document.addEventListener("keypress", recordShortcut("doc-bubble"));
+      document.addEventListener("keyup", recordShortcut("doc-bubble"));
+      globalThis.addEventListener("keydown", recordShortcut("win-bubble"));
+      globalThis.addEventListener("keypress", recordShortcut("win-bubble"));
+      globalThis.addEventListener("keyup", recordShortcut("win-bubble"));
+
+      const recordCaptureShortcut = (event: KeyboardEvent) => {
+        if (event.target instanceof HTMLElement && event.target.matches("input, textarea")) return;
+        triggered.push(`doc-capture:${event.type}:${event.key}`);
+      };
+      document.addEventListener("keydown", recordCaptureShortcut, true);
+
+      (globalThis as unknown as { __pageShortcuts: string[] }).__pageShortcuts = triggered;
+    });
+
+    await page.addScriptTag({ content: await bundlePickerUiHarness() });
+
+    // 1. Picker active: non-navigation keys must not trigger page shortcuts (capture or bubble).
+    await page.keyboard.press("c");
+    await page.keyboard.press("/");
+    await page.keyboard.press("?");
+    const duringPicker = await page.evaluate(() => {
+      return (globalThis as unknown as { __pageShortcuts: string[] }).__pageShortcuts.slice();
+    });
+    assertEquals(duringPicker, []);
+
+    // 2. Composer open: typing GitHub-like shortcut keys must stay in the note box.
+    const target = page.getByTestId("save-note");
+    await target.hover();
+    await target.click();
+    await page.waitForTimeout(30);
+
+    await page.keyboard.type("Fix / search & c?");
+    const duringComposer = await page.evaluate(() => {
+      const harness = (globalThis as unknown as {
+        pointShootPickerUiTest: PickerUiHarness;
+      }).pointShootPickerUiTest;
+      // Shadow-root keystrokes must traverse capture phase to reach the composer textarea, so
+      // host-page document capture listeners still observe retargeted host events; bubble-phase
+      // document/window listeners must never receive them.
+      const shortcuts = (globalThis as unknown as { __pageShortcuts: string[] }).__pageShortcuts
+        .filter((entry) => !entry.startsWith("doc-capture:"));
+      const searchFocused = document.activeElement?.id === "page-search";
+      return {
+        composerValue: harness.summary().composerValue,
+        searchFocused,
+        shortcuts,
+      };
+    });
+    assertEquals(duringComposer.composerValue, "Fix / search & c?");
+    assertEquals(duringComposer.searchFocused, false);
+    assertEquals(duringComposer.shortcuts, []);
+
+    // 3. Cancel composer -> picker re-activates; keyboard traversal and Escape still work while
+    //    host-page shortcuts remain blocked.
+    await page.evaluate(async () => {
+      const harness = (globalThis as unknown as {
+        pointShootPickerUiTest: PickerUiHarness;
+      }).pointShootPickerUiTest;
+      await harness.cancelComposer();
+      const row = document.querySelector<HTMLElement>("#without-identity .row");
+      if (row === null) throw new Error("identity-free row is missing");
+      row.tabIndex = 0;
+      row.focus();
+      (globalThis as unknown as { __pageShortcuts: string[] }).__pageShortcuts.length = 0;
+    });
+    await page.keyboard.press("/");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(30);
+    const afterReenter = await page.evaluate(() => {
+      const harness = (globalThis as unknown as {
+        pointShootPickerUiTest: PickerUiHarness;
+      }).pointShootPickerUiTest;
+      return {
+        composerOpen: harness.summary().composerOpen,
+        shortcuts: (globalThis as unknown as { __pageShortcuts: string[] }).__pageShortcuts.slice(),
+      };
+    });
+    assertEquals(afterReenter.composerOpen, true);
+    assertEquals(afterReenter.shortcuts, []);
+
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(30);
+    const afterEscape = await page.evaluate(() => {
+      const harness = (globalThis as unknown as {
+        pointShootPickerUiTest: PickerUiHarness;
+      }).pointShootPickerUiTest;
+      return {
+        overlayCount: harness.summary().overlayCount,
+        shortcuts: (globalThis as unknown as { __pageShortcuts: string[] }).__pageShortcuts.slice(),
+      };
+    });
+    assertEquals(afterEscape.overlayCount, 0);
+    assertEquals(afterEscape.shortcuts, []);
+
+    // 4. After Escape dismisses the overlay, page shortcuts work again.
+    await page.keyboard.press("/");
+    const restored = await page.evaluate(() => ({
+      searchFocused: document.activeElement?.id === "page-search",
+      shortcuts: (globalThis as unknown as { __pageShortcuts: string[] }).__pageShortcuts.slice(),
+    }));
+    assertEquals(restored.searchFocused, true);
+    assertGreater(restored.shortcuts.length, 0);
   } finally {
     await browser.close();
     await fixture.close();

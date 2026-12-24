@@ -76,6 +76,8 @@ function summary() {
     error: shadowHost.root.querySelector('[role="alert"]')?.textContent,
     overlayCount: overlays.length,
     composerOpen: shadowHost.root.querySelector('[role="dialog"]') !== null,
+    composerValue: shadowHost.root.querySelector<HTMLTextAreaElement>('textarea[aria-label="Note"]')
+      ?.value,
     toolbarPresent: shadowHost.root.querySelector('[role="toolbar"]') !== null,
     preview,
     primaryCount: latest?.kind === "elements"

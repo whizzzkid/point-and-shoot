@@ -30,6 +30,7 @@ export type PickerSelection =
 /** Props accepted by {@link ElementPicker}. */
 export interface ElementPickerProps {
   readonly active: boolean;
+  readonly keyDownRef?: { current: ((event: KeyboardEvent) => void) | undefined };
   readonly onExit?: () => void;
   readonly onPreviewChange?: (rect: SelectionRect | undefined) => void;
   readonly onSelection?: (selection: PickerSelection) => void;
@@ -117,6 +118,7 @@ function keyDirection(key: string): PickerNavigation | undefined {
 export function ElementPicker(
   {
     active,
+    keyDownRef,
     onExit,
     onPreviewChange,
     onSelection,
@@ -284,6 +286,7 @@ export function ElementPicker(
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
+        event.stopImmediatePropagation();
         exited.current = true;
         clear();
         exitCallback.current?.();
@@ -312,7 +315,11 @@ export function ElementPicker(
     };
 
     ownerDocument.addEventListener("click", handleClick, true);
-    ownerDocument.addEventListener("keydown", handleKeyDown, true);
+    if (keyDownRef !== undefined) {
+      keyDownRef.current = handleKeyDown;
+    } else {
+      ownerDocument.addEventListener("keydown", handleKeyDown, true);
+    }
     ownerDocument.addEventListener("pointerdown", handlePointerDown, true);
     ownerDocument.addEventListener("pointermove", handlePointerMove, true);
     ownerDocument.addEventListener("pointerup", handlePointerUp, true);
@@ -321,7 +328,11 @@ export function ElementPicker(
 
     return () => {
       ownerDocument.removeEventListener("click", handleClick, true);
-      ownerDocument.removeEventListener("keydown", handleKeyDown, true);
+      if (keyDownRef !== undefined) {
+        if (keyDownRef.current === handleKeyDown) keyDownRef.current = undefined;
+      } else {
+        ownerDocument.removeEventListener("keydown", handleKeyDown, true);
+      }
       ownerDocument.removeEventListener("pointerdown", handlePointerDown, true);
       ownerDocument.removeEventListener("pointermove", handlePointerMove, true);
       ownerDocument.removeEventListener("pointerup", handlePointerUp, true);
@@ -329,7 +340,7 @@ export function ElementPicker(
       ownerWindow.removeEventListener("scroll", refresh, true);
       clear();
     };
-  }, [active, ownerDocument, ownerWindow]);
+  }, [active, keyDownRef, ownerDocument, ownerWindow]);
 
   if (!active) return null;
   return (

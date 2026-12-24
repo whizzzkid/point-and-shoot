@@ -12,6 +12,16 @@ const COMPOSER_GAP = 10;
 const COMPOSER_HEIGHT = 216;
 const COMPOSER_WIDTH = 320;
 
+const KEYBOARD_EVENTS = ["keydown", "keypress", "keyup"] as const;
+
+function isExtensionKeyboardEvent(event: Event): boolean {
+  return event.composedPath().some(
+    (target) =>
+      target instanceof Element &&
+      target.matches("[data-point-and-shoot-host], [data-point-and-shoot-mount]"),
+  );
+}
+
 /** Props accepted by {@link CaptureOverlay}. */
 export interface CaptureOverlayProps {
   readonly iconSpriteUrl: string;
@@ -56,16 +66,21 @@ export function CaptureOverlay(
   const [noteText, setNoteText] = useState("");
   const [saving, setSaving] = useState(false);
   const composerInput = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
+  const pickerKeyDownRef = useRef<((event: KeyboardEvent) => void) | undefined>(undefined);
   const previousFocus = useRef<HTMLElement>();
   const handlePreviewChange = (rect: SelectionRect | undefined): void => {
     setPreview(rect);
     onPreviewChange?.(rect);
   };
+  const activeToolRef = useRef(activeTool);
+  activeToolRef.current = activeTool;
   const dismiss = (): void => {
     setDismissed(true);
     onCancel?.();
     onDismiss?.();
   };
+  const dismissRef = useRef(dismiss);
+  dismissRef.current = dismiss;
   const cancel = (): void => {
     setComposerOpen(false);
     setPreview(undefined);
@@ -131,16 +146,56 @@ export function CaptureOverlay(
   const toolbarSelection = selection ?? preview;
 
   useEffect(() => {
-    if (activeTool !== null) return;
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopPropagation();
-      dismiss();
+    if (dismissed) return;
+    const suppressEscapeKeyUp = (): void => {
+      const cleanup = (): void => {
+        ownerWindow.removeEventListener("keyup", handleEscapeKeyUp, true);
+        ownerWindow.removeEventListener("keydown", cleanup, true);
+      };
+      const handleEscapeKeyUp = (event: KeyboardEvent): void => {
+        if (event.key !== "Escape") return;
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+        cleanup();
+      };
+      ownerWindow.addEventListener("keyup", handleEscapeKeyUp, true);
+      ownerWindow.addEventListener("keydown", cleanup, true);
     };
-    ownerDocument.addEventListener("keydown", handleKeyDown, true);
-    return () => ownerDocument.removeEventListener("keydown", handleKeyDown, true);
-  }, [activeTool, ownerDocument]);
+    const handleCaptureKeyEvent = (event: KeyboardEvent): void => {
+      if (event.type === "keydown" && event.key === "Escape") {
+        suppressEscapeKeyUp();
+      }
+      if (activeToolRef.current !== null && event.type === "keydown") {
+        pickerKeyDownRef.current?.(event);
+      } else if (
+        activeToolRef.current === null && event.type === "keydown" && event.key === "Escape"
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+        dismissRef.current();
+        return;
+      }
+      if (isExtensionKeyboardEvent(event)) return;
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+    };
+    const stopBubble = (event: Event): void => {
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+    };
+    const host = ownerDocument.querySelector<HTMLElement>("[data-point-and-shoot-host]");
+    for (const type of KEYBOARD_EVENTS) {
+      ownerWindow.addEventListener(type, handleCaptureKeyEvent, true);
+      host?.addEventListener(type, stopBubble);
+    }
+    return () => {
+      for (const type of KEYBOARD_EVENTS) {
+        ownerWindow.removeEventListener(type, handleCaptureKeyEvent, true);
+        host?.removeEventListener(type, stopBubble);
+      }
+    };
+  }, [dismissed, ownerDocument, ownerWindow]);
   useEffect(() => {
     if (composerOpen) composerInput.current?.focus();
   }, [composerOpen]);
@@ -151,6 +206,7 @@ export function CaptureOverlay(
     <>
       <ElementPicker
         active={activeTool === "select"}
+        keyDownRef={pickerKeyDownRef}
         onExit={dismiss}
         onPreviewChange={handlePreviewChange}
         ownerDocument={ownerDocument}

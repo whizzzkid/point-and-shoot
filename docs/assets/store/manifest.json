@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "currentVersionSummary": "Capture annotated UI evidence and export a local fix prompt from Chrome or Firefox.",
-  "sourceDigest": "bd8f28c29f9dbbec7dcb4807603e0d80eb96b3473f641f3b3aa81adc7ca5891e",
+  "sourceDigest": "3686cd2f6f3dd5d929ac1b9f2112ce3a168ef9e8c300bd62a167677730122f13",
   "sourcePaths": [
     "build/build.ts",
     "build/icons.ts",
