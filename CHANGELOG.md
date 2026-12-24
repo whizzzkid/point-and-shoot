@@ -1,5 +1,15 @@
 # Changelog
 
+## [2026.1224.0](https://github.com/whizzzkid/point-and-shoot/compare/v2026.827.0...v2026.1224.0) (2026-12-24)
+
+
+### Bug Fixes
+
+* mount overlay on unmounted tabs and cross-domain clicks ([1c16d3c](https://github.com/whizzzkid/point-and-shoot/commit/1c16d3c48b4dac7af6ebca64734b205596eca35a))
+* mount overlay on unmounted tabs and cross-domain clicks ([59fa59d](https://github.com/whizzzkid/point-and-shoot/commit/59fa59d094dcb598cd7912830cccfcd9da2a742b))
+* **overlay:** 🐛 block host-page keyboard shortcuts while annotating ([d576656](https://github.com/whizzzkid/point-and-shoot/commit/d5766566612f752ab56f0544aa96fbadb67ecfce))
+* **overlay:** 🐛 block host-page keyboard shortcuts while annotating ([f5c2fa8](https://github.com/whizzzkid/point-and-shoot/commit/f5c2fa8dda941cd2266c94521b111356fbf0745e))
+
 ## [2026.827.0](https://github.com/whizzzkid/point-and-shoot/compare/v2026.819.0...v2026.827.0) (2026-08-27)
 
 
